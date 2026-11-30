@@ -10,7 +10,7 @@ import java.util.Optional;
 
 /**
  * Cổng đọc catalog của chatbot (chỉ đọc). Hiện cài bằng JDBC trên DB dùng chung ({@code JdbcCatalogReader});
- * khi gộp vào backend (D-28) thay bằng adapter gọi service public của module catalog/combo. Chỉ trả mặt hàng
+ * khi gộp vào backend (D-49) thay bằng adapter gọi service public của module catalog/combo. Chỉ trả mặt hàng
  * đang bán (`is_active`).
  */
 public interface CatalogReadPort {

@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Hội thoại/tin nhắn — bảng chatbot_conversations, chatbot_messages (database.md 3.24); dạng JSON khớp api.md 4.12
+ * Hội thoại/tin nhắn — bảng chatbot_conversations, chatbot_messages (database.md 3.24); dạng JSON khớp api.md 4.13
  * (`ChatConversation`, `ChatMessage`).
  */
 public final class ConversationModels {

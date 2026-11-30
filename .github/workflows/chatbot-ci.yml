@@ -1,6 +1,6 @@
 name: chatbot-ci
 
-# Chatbot AI (FR-28, D-28). Test chạy migration + seed của backend nên đổi backend/src/main/resources/db cũng chạy lại.
+# Chatbot AI (FR-28, D-49). Test chạy migration + seed của backend nên đổi backend/src/main/resources/db cũng chạy lại.
 on:
   pull_request:
     branches: [dev, main]

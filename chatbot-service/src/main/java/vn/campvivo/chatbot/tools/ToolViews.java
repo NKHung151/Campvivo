@@ -1,6 +1,7 @@
 package vn.campvivo.chatbot.tools;
 
 import vn.campvivo.chatbot.catalog.CatalogModels.ComboDetail;
+import vn.campvivo.chatbot.catalog.CatalogModels.ProductCard;
 import vn.campvivo.chatbot.catalog.CatalogModels.ProductDetail;
 import vn.campvivo.chatbot.catalog.CatalogModels.Spec;
 import vn.campvivo.chatbot.common.util.TextUtil;
@@ -11,6 +12,8 @@ import java.util.Map;
 
 /**
  * Dạng JSON gọn trả cho model từ tool (không HTML, tiền là số nguyên VND + chuỗi đã định dạng để model đọc đúng).
+ * `price` luôn là giá bán hiện tại (sau chiến dịch, D-30); `originalPriceText` chỉ có khi đang giảm giá (null = không
+ * giảm) để model nói "đang giảm từ X còn Y".
  */
 public final class ToolViews {
 
@@ -19,27 +22,32 @@ public final class ToolViews {
     private ToolViews() {
     }
 
-    public record ProductView(String slug, String name, String brand, long price, String priceText, String category,
-                              int availableQuantity, String summary) {
+    public record ProductView(String slug, String name, String brand, long price, String priceText,
+                              String originalPriceText, String category, int availableQuantity, String summary) {
 
         static ProductView of(ProductDetail p) {
             var c = p.card();
             return new ProductView(c.slug(), c.name(), c.brand(), c.price(), TextUtil.formatVnd(c.price()),
-                    c.categoryName(), c.availableQuantity(),
+                    priceBeforeDiscount(c), c.categoryName(), c.availableQuantity(),
                     TextUtil.truncate(c.shortDescription() != null ? c.shortDescription() : p.descriptionText(),
                             SHORT_MAX));
         }
     }
 
     public record ProductDetailView(String slug, String name, String brand, long price, String priceText,
-                                    String category, int availableQuantity, String description,
-                                    Map<String, String> specs) {
+                                    String originalPriceText, String category, int availableQuantity,
+                                    String description, Map<String, String> specs) {
 
         static ProductDetailView of(ProductDetail p) {
             var c = p.card();
             return new ProductDetailView(c.slug(), c.name(), c.brand(), c.price(), TextUtil.formatVnd(c.price()),
-                    c.categoryName(), c.availableQuantity(), p.descriptionText(), specMap(p.specs(), 20));
+                    priceBeforeDiscount(c), c.categoryName(), c.availableQuantity(), p.descriptionText(),
+                    specMap(p.specs(), 20));
         }
+    }
+
+    private static String priceBeforeDiscount(ProductCard c) {
+        return c.onSale() ? TextUtil.formatVnd(c.originalPrice()) : null;
     }
 
     public record ComboItemView(String name, int quantity, long unitPrice) {}

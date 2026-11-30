@@ -16,19 +16,23 @@ import type {
   MenuItem,
   ProductCard,
 } from "@/types/shop";
-import type { ProductFull, PdpKb, PdpStatic, RelatedItem, SidebarItem } from "@/types/product";
+import type { ProductFull, PdpStatic, RelatedItem, SidebarItem } from "@/types/product";
 import type { CategoryNode, ComboSummary, ItemSummary, ProductDetail } from "@/types/api/catalog";
 import { cleanMock } from "@/services/mockContent";
 import {
+  getBestSellersByCategory,
   getBrandList,
+  getCampaign,
   getCategoryTree,
+  listCampaigns,
   getProductDetail,
   listAllCombos,
   listAllProducts,
   listProducts,
   productsBySlugs,
 } from "@/services/catalogApi";
-import { brandHref, categoryHref, comboHref, vnd } from "@/lib/format";
+import { brandHref, categoryHref, comboHref, productHref, vnd } from "@/lib/format";
+import { comboCard, LOW_STOCK, toCard } from "@/lib/catalogCards";
 import { toSlug } from "@/lib/slug";
 
 /*
@@ -76,18 +80,12 @@ export const getCampvivology = cache(() => {
   return cleanMock({ ...raw, html });
 });
 export const getSkuMap = cache(() => readJson<Record<string, string>>("sku-map.json") ?? {});
-const getMockPromos = cache(
-  () =>
-    readJson<Record<string, { title: string; desc: string; items: ProductCard[] }>>(
-      "promos.json"
-    ) ?? {}
-);
 export const getCartData = cache(() =>
-  readJson<{ csvcHtml: string; pvcHtml: string; provinces: { v: string; n: string }[] }>(
+  // Danh sách tỉnh trong cart.json không còn dùng: địa chỉ lấy từ GHN (/api/shipping/*)
+  readJson<{ csvcHtml: string; pvcHtml: string }>(
     "cart.json"
   )!
 );
-export const getPdpKb = cache(() => readJson<PdpKb>("pdp-kb.json")!);
 export const getPdpStatic = cache(() => readJson<PdpStatic>("pdp-static.json")!);
 
 export const getJournal = cache(() => readJson<JournalIndex>("journal.json")!);
@@ -109,31 +107,8 @@ export const articlesInCategory = cache((catHref: string): ArticleCard[] =>
 
 /* ───────────── Sản phẩm (API) ───────────── */
 
-const LOW_STOCK = 5;
-
-/** ItemSummary (API) → thẻ sản phẩm của storefront. */
-export function toCard(p: ItemSummary): ProductCard {
-  const sale = p.originalPrice > p.price;
-  return {
-    slug: p.slug,
-    name: p.name,
-    brand: p.brand ?? "",
-    img: p.primaryImageUrl ?? "",
-    price: p.price,
-    oldPrice: sale ? p.originalPrice : null,
-    discount: sale ? `${Math.round((1 - p.price / p.originalPrice) * 100)}%` : null,
-    discountClass: null,
-    installment: false,
-    rating: p.averageRating === null ? null : p.averageRating * 20,
-    sold: null,
-    inv:
-      p.availableQuantity <= 0
-        ? { cls: "inv-zero", bar: "0%", label: "Hết hàng" }
-        : p.availableQuantity <= LOW_STOCK
-          ? { cls: "inv-critical", bar: "15%", label: `Chỉ còn ${p.availableQuantity}` }
-          : null,
-  };
-}
+// Thẻ sản phẩm / combo nằm ở lib/catalogCards (dùng được cả ở client); giữ export ở đây cho các chỗ đang import.
+export { comboCard, toCard } from "@/lib/catalogCards";
 
 /** Thẻ sản phẩm theo danh sách slug (khối chọn sẵn, đã xem, yêu thích). Slug không còn bán bị bỏ. */
 export async function cardsFor(slugs: string[]): Promise<ProductCard[]> {
@@ -166,7 +141,7 @@ function toRelated(p: ItemSummary): RelatedItem {
     oldPrice: c.oldPrice,
     discount: c.discount,
     discountClass: null,
-    rating: c.rating ?? 100,
+    rating: c.rating,
   };
 }
 
@@ -178,7 +153,7 @@ function toSidebar(p: ItemSummary): SidebarItem {
     img: p.primaryImageUrl ?? "",
     brand: p.brand ?? "",
     price: vnd(p.price),
-    rating: 100,
+    rating: p.averageRating === null ? null : p.averageRating * 20,
   };
 }
 
@@ -190,6 +165,7 @@ function toProductFull(
   const images = [...d.images].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
   const sale = d.originalPrice > d.price;
   return {
+    id: d.id,
     slug: d.slug,
     name: d.name,
     brand: d.brand ?? "",
@@ -207,12 +183,15 @@ function toProductFull(
     oldPrice: sale ? d.originalPrice : null,
     savePct: sale ? `${Math.round((1 - d.price / d.originalPrice) * 100)}%` : null,
     saleEnds: d.campaign?.endDate ?? null,
+    campaign: d.campaign ? { name: d.campaign.name, slug: d.campaign.slug } : null,
     // DB không lưu bảo hành → không hiện dòng "Bảo hành" trên trang sản phẩm
     warranty: null,
     maxQty: d.availableQuantity,
-    // Không có biến thể (D-24): mỗi màu/size là một sản phẩm riêng → không hiện ô chọn phân loại
-    variantLabel: null,
-    variants: [],
+    // Biến thể (D-37): chọn từng tuỳ chọn (Màu sắc rồi Size); sản phẩm không có tuỳ chọn → không hiện ô chọn
+    options: d.options,
+    variants: d.options.length
+      ? d.variants.map((v) => ({ id: v.id, values: v.values, inv: v.availableQuantity }))
+      : [],
     viewsToday: null,
     images: images.map((i) => ({ big: i.url, thumb: i.url, alt: d.name })),
     breadcrumbs: [
@@ -223,8 +202,6 @@ function toProductFull(
     catImg: images[0]?.url ?? null,
     descriptionHtml: d.description,
     specsHtml: specsTable(d.specs),
-    guideHtml: null,
-    reviews: [],
     social: null,
     fbt: [],
     articles: [],
@@ -274,23 +251,32 @@ function findWithAncestors(
 const catLink = (c: CategoryNode): LinkItem => ({ name: c.name, href: categoryHref(c.slug) });
 
 /**
- * Menu chính: danh mục gốc → nhóm (cấp 2) → link (cấp 3) lấy từ cây danh mục trong DB, đúng thứ tự API trả về.
+ * Menu chính: danh mục cấp 1 → nhóm (cấp 2) lấy từ cây danh mục trong DB, đúng thứ tự API trả về. Danh mục chỉ còn 2 cấp
+ * (D-38) → dưới mỗi nhóm hiện 3 sản phẩm bán chạy của nhóm đó (thay chỗ danh mục cấp 3 cũ), mỗi sản phẩm kèm ảnh
+ * nhỏ; nhóm không có ảnh.
  * Banner bên phải lấy từ menu mẫu nếu trùng đường dẫn; thêm mục Combo (nhóm theo danh mục cấp 1) và
  * mục Thương hiệu/khuyến mãi của menu mẫu.
  */
 export const getMenu = cache(async (): Promise<MenuItem[]> => {
   const mock = getMockMenu();
   const mockByHref = new Map(mock.map((m) => [m.href, m]));
-  const tree = await getCategoryTree().catch(() => [] as CategoryNode[]);
+  const [tree, bestSellers] = await Promise.all([
+    getCategoryTree().catch(() => [] as CategoryNode[]),
+    getBestSellersByCategory(3).catch(() => []),
+  ]);
+  const topByCategory = new Map(bestSellers.map((b) => [b.categoryId, b.items]));
   const fromDb: MenuItem[] = tree.map((root) => ({
     ...catLink(root),
     special: false,
     rightHtml: mockByHref.get(categoryHref(root.slug))?.rightHtml ?? null,
-    groups: root.children.map((g) => ({
-      ...catLink(g),
-      links: g.children.slice(0, 3).map(catLink),
-      more: g.children.slice(3).map(catLink),
-    })),
+    groups: root.children.map((g) => {
+      const top = topByCategory.get(g.id) ?? [];
+      return {
+        ...catLink(g),
+        links: top.map((p) => ({ name: p.name, href: productHref(p.slug), img: p.primaryImageUrl ?? undefined })),
+        more: [],
+      };
+    }),
   }));
   const combos = await listAllCombos().catch(() => [] as ComboSummary[]);
   const comboMenu: MenuItem[] = combos.length
@@ -327,17 +313,6 @@ function comboGroups(combos: ComboSummary[]): { category: ComboCategory; items: 
   return Array.from(groups.values());
 }
 
-/** Thẻ combo: giá gạch = tổng giá lẻ các món (khi combo rẻ hơn), dòng thương hiệu = số món. */
-export function comboCard(c: ComboSummary): ProductCard {
-  const saving = c.itemsTotal > c.price;
-  return {
-    ...toCard(c),
-    brand: `Combo ${c.itemCount} món`,
-    oldPrice: saving ? c.itemsTotal : null,
-    discount: saving ? `${Math.round((1 - c.price / c.itemsTotal) * 100)}%` : null,
-    href: comboHref(c.slug),
-  };
-}
 
 /** Trang /combos: toàn bộ combo đang bán, lọc theo danh mục cấp 1 (`?category=`). Danh mục không có combo → null. */
 export const getComboListing = cache(
@@ -360,8 +335,8 @@ export const getComboListing = cache(
 );
 
 /**
- * Trang danh mục. Danh mục có trong DB: tên, đường dẫn, danh mục con và sản phẩm từ DB; phần giới thiệu/banner
- * lấy từ dữ liệu mẫu nếu trùng slug. Danh mục chỉ có trong dữ liệu mẫu (link cũ): giữ bố cục mẫu, sản phẩm lấy từ DB.
+ * Trang danh mục. Danh mục có trong DB: tên, đường dẫn, danh mục con và sản phẩm từ DB; chỉ banner / ảnh danh mục con
+ * lấy từ dữ liệu mẫu nếu trùng slug (không lấy đoạn giới thiệu, thẻ hướng dẫn, khối cuối trang). Danh mục chỉ có trong dữ liệu mẫu (link cũ): giữ bố cục mẫu, sản phẩm lấy từ DB.
  */
 export const getCategoryPage = cache(
   async (
@@ -370,6 +345,8 @@ export const getCategoryPage = cache(
     category: Category;
     products: ProductCard[];
     carousels: { title: string; href: string | null; items: ProductCard[] }[];
+    /** Danh mục có trong DB → bộ lọc thống nhất (giảm giá, khoảng giá, còn hàng, thương hiệu). */
+    fromDb: boolean;
   } | null> => {
     const mock = getMockCategories()[slug];
     const hit = findWithAncestors(await getCategoryTree(), slug);
@@ -387,26 +364,28 @@ export const getCategoryPage = cache(
         slug,
         kind: "listing",
         name: node.name,
-        intro: mockListing?.intro ?? null,
+        // Đoạn giới thiệu / thẻ hướng dẫn / khối SEO cuối trang của mock wetrek không dùng cho danh mục DB: nội dung viết
+        // cho cây danh mục cũ (vd. "Balo - Túi") nên lệch tên mới, và chỉ ~15/59 danh mục trùng slug có (D-38)
+        intro: null,
         breadcrumbs: [{ name: "Sản phẩm", href: "/products" }, ...ancestors.map(catLink)],
-        sideCats: children.length
-          ? children
-          : (parent?.children ?? []).filter((c) => c.slug !== slug).map(catLink),
+        // Nhóm cấp 1: các danh mục con. Danh mục con: đủ các danh mục cùng nhóm (gồm chính nó — tô đậm ở ListingView),
+        // để bấm qua lại danh sách không đổi
+        sideCats: children.length ? children : (parent?.children ?? []).map(catLink),
         subCats: children
           .filter((c) => subImg.get(c.href))
           .map((c) => ({ ...c, img: subImg.get(c.href)! })),
-        filters: brands.length > 1 ? [{ title: "Thương hiệu", options: brands }] : [],
-        guide: mockListing?.guide ?? null,
+        filters: brands.length ? [{ title: "Thương hiệu", options: brands }] : [],
+        guide: null,
         products: [],
-        bottomHtml: mockListing?.bottomHtml ?? null,
+        bottomHtml: null,
         banner: mockListing?.banner ?? null,
       };
-      return { category, products: items.map(toCard), carousels: [] };
+      return { category, products: items.map(toCard), carousels: [], fromDb: true };
     }
     if (!mock) return null;
     if (mock.kind === "landing")
-      return { category: mock, products: [], carousels: await resolveCarousels(mock) };
-    return { category: mock, products: await cardsFor(mock.products), carousels: [] };
+      return { category: mock, products: [], carousels: await resolveCarousels(mock), fromDb: false };
+    return { category: mock, products: await cardsFor(mock.products), carousels: [], fromDb: false };
   }
 );
 
@@ -479,25 +458,59 @@ export async function getBrandIndex() {
 
 /* ───────────── Trang chủ & khuyến mãi ───────────── */
 
-/** Khối sản phẩm trang chủ: giữ danh sách chọn sẵn của dữ liệu mẫu, giá/ảnh/tồn kho lấy từ DB. */
+/** Số sản phẩm trong khối Flash sale trang chủ (giảm nhiều nhất trước). */
+const FLASH_SALE_SIZE = 15;
+
+/**
+ * Khối sản phẩm trang chủ. Flash sale = sản phẩm đang giảm giá thật (chiến dịch — FR-17), "Xem tất cả" → /promotions;
+ * các dải khác giữ danh sách chọn sẵn của dữ liệu mẫu, giá/ảnh/tồn kho lấy từ DB.
+ */
 export async function getHomeProducts() {
   const home = getHome();
-  const [flash, ...groups] = await Promise.all([
-    cardsFor(home.flashSale.items.map((c) => c.slug)),
+  const [onSale, campaigns, ...groups] = await Promise.all([
+    listProducts({ onSale: true, limit: 100 }).then((r) => r.data),
+    listCampaigns(),
     ...home.groups.map((g) => cardsFor(g.items.map((c) => c.slug))),
   ]);
+  const off = (p: ItemSummary) => (p.originalPrice > 0 ? 1 - p.price / p.originalPrice : 0);
+  const flash = [...onSale].sort((a, b) => off(b) - off(a)).slice(0, FLASH_SALE_SIZE).map(toCard);
+  // Bộ đếm: hạn của chiến dịch đang chạy (có sản phẩm đang bán) kết thúc sớm nhất — API đã sắp theo endDate tăng dần
+  const endsAt = campaigns.find((c) => c.productCount > 0)?.endDate ?? null;
   return {
-    flashSale: { ...home.flashSale, items: flash },
+    flashSale: { ...home.flashSale, href: "/promotions", items: flash, endsAt },
     groups: home.groups
       .map((g, i) => ({ ...g, items: groups[i] }))
       .filter((g) => g.items.length > 0),
   };
 }
 
+/**
+ * Trang /promotions: mọi sản phẩm đang giảm giá (gộp các chiến dịch; giá = mức giảm lớn nhất — BR-6), lọc thương hiệu;
+ * cột trái là các chiến dịch đang chạy.
+ */
+export async function getPromotionsListing() {
+  const [items, campaigns] = await Promise.all([listAllProducts({ onSale: true }), listCampaigns()]);
+  const brands = Array.from(new Set(items.map((p) => p.brand).filter((b): b is string => Boolean(b)))).sort((a, b) =>
+    a.localeCompare(b, "vi")
+  );
+  return {
+    sideCats: campaigns.map((c) => ({ name: c.name, href: `/promotions/${c.slug}` })),
+    filters: brands.length > 1 ? [{ title: "Thương hiệu", options: brands }] : [],
+    products: items.map(toCard),
+  };
+}
+
+/** Trang chiến dịch /promotions/[slug] (FR-17): chỉ chiến dịch đang hiệu lực, ngược lại null (404). */
 export async function getPromo(slug: string) {
-  const p = getMockPromos()[slug];
-  if (!p) return null;
-  return { ...p, items: await cardsFor(p.items.map((c) => c.slug)) };
+  const c = await getCampaign(slug);
+  if (!c) return null;
+  return {
+    title: c.name,
+    desc: c.description ?? "",
+    bannerUrl: c.bannerUrl,
+    endDate: c.endDate,
+    items: c.products.map(toCard),
+  };
 }
 
 /* ───────────── Tìm kiếm bài viết ───────────── */

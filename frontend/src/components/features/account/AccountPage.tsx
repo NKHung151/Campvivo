@@ -1,34 +1,33 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { ProductCard } from "@/types/shop";
-import { GridCard } from "@/components/features/catalog/ProductCard";
+import { useState } from "react";
 import { useShop } from "@/components/features/shop/ShopProvider";
-import { OrderCard } from "@/components/features/cart/OrderCard";
+import { FavoriteList } from "@/components/features/favorite/FavoriteList";
+import { MyOrders } from "@/components/features/account/MyOrders";
+import { ProfileForm } from "@/components/features/account/ProfileForm";
+import { ChangePasswordForm } from "@/components/features/account/ChangePasswordForm";
+import { SupportChat } from "@/components/features/support/SupportChat";
+import { NotificationList } from "@/components/features/notification/NotificationList";
 
-type Tab = "orders" | "wishlist" | "address";
+export type AccountTab = "orders" | "notifications" | "wishlist" | "address" | "profile" | "password" | "support";
+type Tab = AccountTab;
 const TABS: { id: Tab; label: string }[] = [
   { id: "orders", label: "Đơn hàng của tôi" },
+  { id: "notifications", label: "Thông báo" },
   { id: "wishlist", label: "Danh sách yêu thích" },
   { id: "address", label: "Địa chỉ nhận hàng" },
+  { id: "support", label: "Hỗ trợ" },
+  { id: "profile", label: "Hồ sơ" },
+  { id: "password", label: "Đổi mật khẩu" },
 ];
 
 /**
- * Member area, backed by the mock store until the account API exists, so this is authored
- * from what the site promises members (orders, wishlist) using its visual language.
+ * Khu vực thành viên: đơn hàng của tôi lấy từ API (FR-12); hồ sơ và đổi mật khẩu gọi API thật (FR-04); yêu thích từ API
+ * (FR-20); địa chỉ giao gần nhất còn lưu ở trình duyệt.
  */
-export function AccountPage() {
-  const { ready, user, orders, wishlist, customer, openLogin, logout } = useShop();
-  const [tab, setTab] = useState<Tab>("orders");
-  const [wish, setWish] = useState<ProductCard[]>([]);
-
-  useEffect(() => {
-    if (tab !== "wishlist" || !wishlist.length) return;
-    fetch(`/api/catalog/cards?slugs=${wishlist.join(",")}`)
-      .then((r) => r.json())
-      .then(setWish)
-      .catch(() => {});
-  }, [tab, wishlist]);
+export function AccountPage({ initialTab = "orders" }: { initialTab?: AccountTab }) {
+  const { ready, user, canBuy, customer, openLogin, logout } = useShop();
+  const [tab, setTab] = useState<Tab>(initialTab);
 
   if (!ready) return <div className="pageContent" style={{ minHeight: 400 }} />;
   if (!user) {
@@ -41,14 +40,6 @@ export function AccountPage() {
             Đăng nhập
           </button>
         </div>
-        {orders.length > 0 && (
-          <div className="box">
-            <p>Đơn hàng đã đặt trên trình duyệt này (khách):</p>
-            {orders.map((o) => (
-              <OrderCard key={o.id} order={o} />
-            ))}
-          </div>
-        )}
       </div>
     );
   }
@@ -70,20 +61,13 @@ export function AccountPage() {
         </aside>
         <section>
           <h1>{TABS.find((t) => t.id === tab)!.label}</h1>
-          {tab === "orders" &&
-            (orders.length ? orders.map((o) => <OrderCard key={o.id} order={o} />) : <div className="cv-empty">Bạn chưa có đơn hàng nào.</div>)}
+          {tab === "orders" && <MyOrders />}
+          {tab === "notifications" && <NotificationList />}
+          {tab === "support" && <SupportChat />}
+          {tab === "profile" && <ProfileForm />}
+          {tab === "password" && <ChangePasswordForm />}
           {tab === "wishlist" &&
-            (wishlist.length ? (
-              <div id="ProductCategory" style={{ width: "100%" }}>
-                <div className="group_items">
-                  {wish.map((p) => (
-                    <GridCard key={p.slug} p={p} />
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="cv-empty">Chưa có sản phẩm yêu thích.</div>
-            ))}
+            (canBuy ? <FavoriteList /> : <div className="cv-empty">Tài khoản nhân viên không có danh sách yêu thích.</div>)}
           {tab === "address" &&
             (customer ? (
               <div className="cv-order">
@@ -91,7 +75,7 @@ export function AccountPage() {
                   <b>
                     {customer.gender} {customer.name}
                   </b>{" "}
-                  – {customer.phone} – {customer.email}
+                  – {customer.phone}
                   <br />
                   {[customer.street, customer.ward, customer.district, customer.province].filter(Boolean).join(", ")}
                 </div>

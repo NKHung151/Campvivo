@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Đánh giá combo admin dựng trong DB ngay lúc khách hỏi (phương án A — D-28): không lưu thông tin phụ nào về combo.
+ * Đánh giá combo admin dựng trong DB ngay lúc khách hỏi (phương án A — D-49): không lưu thông tin phụ nào về combo.
  * Đọc thành phần (danh mục, số lượng, tên/thông số) để biết combo phủ được slot nào của mẫu nhu cầu, cho mấy người.
  */
 @Component
@@ -27,13 +27,13 @@ public class ComboFitAnalyzer {
         for (ResolvedSlot slot : slots) {
             int units = 0;
             for (ComboItem item : combo.items()) {
-                if (!slot.matches(item.categoryPath())) {
+                if (!slot.matches(item.categoryPath(), item.productName())) {
                     continue;
                 }
                 units += slot.slot().mode() == QuantityMode.CAPACITY
                         ? item.quantity() * tentCapacity(item)
                         : item.quantity();
-                if (slot.isWinter(item.categoryPath())) {
+                if (slot.isWinter(item.productName())) {
                     winter = true;
                 }
             }

@@ -13,6 +13,430 @@ không xoá, chỉ đánh dấu "Đã bị thay thế".
 
 ---
 
+## Chatbot AI (2026-10-25)
+
+Hai quyết định dưới được viết trên nhánh `feature/chatbot-rag` với số D-27/D-28; khi merge `dev` (2026-11-29) số
+này đã được GHN/VNPay dùng nên đổi thành D-48/D-49. Tham chiếu D-27/D-28 ở chỗ khác là GHN/VNPay — trừ comment trong
+`chatbot-service/.../db/chatbot/V1__chatbot_extensions.sql` (giữ nguyên để không đổi checksum Flyway).
+
+### 2026-10-25 — D-49: Chatbot AI (FR-28) là service riêng dùng chung DB, gộp vào backend sau
+- **Bối cảnh:** FR-28 (Tier 3) được yêu cầu làm. Phần nghiệp vụ còn lại (giỏ, đơn, khuyến mãi) chưa xong; chatbot
+  cần làm và demo được độc lập mà không chặn/đụng code của thành viên khác.
+- **Quyết định:**
+  - App Spring Boot riêng `chatbot-service/` (cổng 8090, package `vn.campvivo.chatbot`, cùng quy ước code và format
+    lỗi với backend). Spring AI 1.1.x + OpenAI (chat + embedding `text-embedding-3-small`), pgvector.
+  - **Dùng chung DB `campvivo`**, không có DB bản sao: chỉ **đọc** `users`, `categories`, `products`, `images`,
+    `product_combos`, `combo_items`, `discount_campaigns`, `discount_campaign_products` (giá bán sản phẩm = giá sau
+    chiến dịch, cùng công thức SQL với `Product.salePrice` — D-30; thêm 2026-11-29); chỉ ghi các bảng riêng tiền tố `chatbot_` (`database.md` 3.24, ngoài 22 bảng
+    báo cáo). Lịch sử Flyway riêng `flyway_schema_history_chatbot`.
+  - Dùng chung `JWT_SECRET`; filter của chatbot kiểm `is_active` + `token_version` trong `users` giống backend nên
+    đăng xuất ở backend là token mất hiệu lực ở chatbot. Chỉ **CUSTOMER** chat; tài liệu do **ADMIN** quản lý.
+  - LLM **không viết SQL**. LLM chỉ gọi tool có tham số định kiểu (tìm sản phẩm, xem combo, tư vấn chuyến đi, tìm
+    tài liệu); tool chạy query cố định. Giá/tồn kho trong câu trả lời luôn lấy từ DB.
+  - Tư vấn combo dùng **combo admin dựng trong DB**; mức phù hợp (số người, loại chuyến, mùa, món còn thiếu) được tính
+    **mỗi lần khách hỏi** từ thành phần + tên/mô tả combo, không lưu bảng phụ. Thiếu thì bổ sung sản phẩm lẻ trong
+    ngân sách còn lại; việc chọn món và cộng tiền làm bằng code Java, không để LLM tính.
+  - Hội thoại bot lưu ở `chatbot_conversations`/`chatbot_messages`, tách khỏi `support_messages` (D-05 không đổi).
+- **Lý do:** dùng chung DB thì giá, tồn kho, combo mới luôn đúng ngay, không phải đồng bộ; service riêng thì nhóm
+  không phải chờ và chatbot không cần `OPENAI_API_KEY` để backend chạy.
+- **Lộ trình gộp:** chuyển package vào `backend/`, migration chatbot thành `V<n>__chatbot.sql`, bỏ filter JWT chép
+  lại, đọc catalog qua service public của `catalog`/`combo` (cần chủ module thêm hàm), lấy giá qua `PricingService` thay cho công thức SQL chép lại.
+- **Phương án khác:** module trong backend ngay (phải chờ/đụng code chung); DB bản sao (giá/tồn kho lệch, phải đồng
+  bộ); text-to-SQL (rủi ro bảo mật, kết quả khó kiểm).
+
+### 2026-10-25 — D-48: Nâng Spring Boot 3.3.0 → 3.5.16; PostgreSQL dùng image có pgvector
+- **Bối cảnh:** chatbot AI (FR-28, D-49) dùng Spring AI. Spring AI 1.x chạy trên Spring Boot 3.5; Spring AI 2.0 đòi
+  Spring Boot 4 (Spring Framework 7, Jackson 3) — đổi lớn, không đáng cho đồ án. Embedding cần extension pgvector.
+- **Quyết định:**
+  - `spring-boot-starter-parent` 3.5.16; springdoc 2.8.17 (bản 2.6 làm Swagger lỗi `NoSuchMethodError` với
+    Spring Framework 6.2). Không lên Boot 4.
+  - PostgreSQL giữ bản 16, đổi image `postgres:16` → `pgvector/pgvector:pg16` (cùng PostgreSQL 16 + extension
+    `vector`) ở compose, Testcontainers và CI. Volume dữ liệu cũ dùng tiếp được, không cần dump/restore.
+- **Đã kiểm:** 123/123 test backend trên Boot 3.5.16 với `postgres:16`, `pgvector/pgvector:pg16` và `pg18`; chạy app
+  với seed V1–V4: health UP, Swagger 200, API sản phẩm/combo đúng, `CREATE EXTENSION vector` chạy được. Đối chiếu
+  thay đổi của Boot 3.4/3.5 (graceful shutdown mặc định, `@MockBean` deprecated, validate `@ConfigurationProperties`
+  lồng nhau cần `@Valid`, chỉ còn bean `applicationTaskExecutor`…): code hiện có không bị ảnh hưởng.
+- **Đã kiểm lại 2026-11-29** (trước khi merge `dev` @ `e27666c`): 661/661 test backend trên Boot 3.5.16 + image
+  `pgvector/pgvector:pg16` (code mới: biến thể, đánh giá, khuyến mãi, đơn hàng, GHN, VNPay, thông báo, chat hỗ trợ).
+- **Còn lại:** 4 cảnh báo deprecation `Specification.where(...)` (catalog, combo) — vẫn chạy; chủ module đổi sang
+  `Specification.allOf(...)` khi tiện.
+
+## Yêu thích (2026-11-27)
+
+### 2026-11-27 — D-47: Trạng thái yêu thích lấy qua `/users/me/favorites/ids`, không gắn vào trang chi tiết
+- **Bối cảnh:** api.md dự kiến `isFavorite?` trong `ProductDetail` / `ComboDetail` / `ArticleDetail` "khi có token". Nhưng
+  storefront tải trang chi tiết ở server (`serverGet`, không gửi token của khách) nên trường đó không bao giờ có giá trị; trang
+  giỏ hàng cũng cần biết mặt hàng nào đã thích.
+- **Quyết định:**
+  - Bỏ `isFavorite` khỏi ba kiểu chi tiết. Thêm `GET /users/me/favorites/ids` → `{productIds, comboIds, articleIds}` (mọi mục
+    của khách, kể cả mặt hàng đang ẩn). Client tải một lần khi khách đăng nhập, cập nhật tại chỗ sau mỗi lần thêm / bỏ.
+  - `POST /favorites` chỉ nhận mặt hàng đang hiển thị (sản phẩm / combo `is_active`, bài viết `is_published`), không thì
+    `NOT_FOUND`; đã có → 200 + id cũ. Ghi bằng `INSERT … ON CONFLICT DO NOTHING` trên unique index một phần nên hai yêu cầu song
+    song không lỗi và cùng trả một id.
+  - `DELETE /favorites?…` idempotent (chưa thích vẫn 200); `DELETE /favorites/{id}` của người khác → `NOT_FOUND`. Bỏ được cả khi
+    mặt hàng đang ẩn.
+  - `GET /users/me/favorites` chỉ trả mặt hàng đang hiển thị, mới thích trước; mặt hàng bị ẩn không mất dòng (bật lại là hiện lại).
+  - Người nhận `FAVORITE_ON_SALE` / `FAVORITE_BACK_IN_STOCK` = khách **đang hoạt động** có dòng yêu thích mặt hàng đó.
+    `FAVORITE_ON_SALE`: mỗi khách MỘT thông báo cho mỗi chiến dịch — chỉ tính sản phẩm đang bán và thật sự rẻ hơn giá gốc lúc
+    xử lý; một sản phẩm → chi tiết giá, nhiều sản phẩm → gộp "N sản phẩm bạn yêu thích đang giảm giá" (link trang chiến dịch).
+    `FAVORITE_BACK_IN_STOCK`: lần đổi kho làm khả dụng từ ≤ 0 lên > 0, và lúc xử lý mặt hàng vẫn đang bán + còn hàng (đọc lại);
+    gộp theo mặt hàng tới khi khách đọc (`group_key = BACK_IN_STOCK:{PRODUCT|COMBO}:{id}`).
+- **Lý do:** giữ trang chi tiết dùng chung cho mọi người (không phụ thuộc phiên); một request nhỏ thay vì gọi riêng ở từng trang.
+- **Phương án khác đã cân nhắc:** gửi token khi tải trang ở server (mất khả năng dùng chung kết quả, phải đọc cookie phiên ở
+  server); `GET /favorites/status?productId=` ở mỗi trang (nhiều request, giỏ hàng phải gọi từng dòng).
+- **Đánh đổi:** khách có rất nhiều mục yêu thích thì `/ids` lớn dần (chỉ là danh sách số; chưa giới hạn số mục).
+
+## Thông báo (2026-11-27)
+
+### 2026-11-27 — D-46: Listener thông báo chuyển việc sang hàng đợi một luồng
+- **Bối cảnh:** listener `AFTER_COMMIT` ghi thông báo trong transaction mới (`REQUIRES_NEW`). Test 6 khách gửi tin cùng lúc (pool 5
+  kết nối) bị treo: trong `AFTER_COMMIT` luồng nghiệp vụ vẫn giữ kết nối của transaction gốc nên mỗi luồng cần 2 kết nối cùng lúc.
+- **Quyết định:** `NotificationDispatcher` (module `notification`) — `ExecutorService` một luồng, vào trước làm trước. Listener chỉ
+  `submit` rồi trả về; NotificationService chạy trên luồng đó (mỗi lúc một kết nối). `drain()` chờ hàng đợi chạy hết (dùng trong
+  test). Không phải bean `Executor`.
+- **Lý do:** hết treo pool; luồng nghiệp vụ (đặt hàng, IPN, chat) không chờ việc tạo thông báo; giữ thứ tự sự kiện nên "đã xử lý"
+  không bao giờ chạy trước "tạo" của cùng một đối tượng.
+- **Phương án khác đã cân nhắc:** `@Async` mặc định (nhiều luồng → mất thứ tự, có thể để lại thông báo chưa xử lý sai); tăng pool
+  (chỉ đẩy ngưỡng treo lên); outbox (quá phạm vi).
+- **Đánh đổi:** thông báo tới trễ vài mili giây sau phản hồi REST; gửi hàng loạt (voucher cho mọi khách) làm các thông báo sau phải
+  chờ; việc còn trong hàng đợi mất nếu máy chủ sập (thông báo không phải dữ liệu nghiệp vụ); chỉ đúng với một instance backend
+  (như simple broker STOMP).
+
+### 2026-11-27 — D-42: Danh mục thông báo theo role, lưu fan-out, Admin nhận như Staff
+- **Bối cảnh:** FR-22 chỉ nói "thông báo in-app realtime"; api.md có 5 loại (`ORDER_STATUS`, `ORDER_NEW`, `RETURN_STATUS`,
+  `RETURN_NEW`, `SUPPORT_MESSAGE`). Người dùng (Người 4) muốn mỗi role nhận đủ những gì họ cần biết hoặc cần làm.
+- **Quyết định:**
+  - **Customer:** `ORDER_STATUS` (đơn sang CONFIRMED, SHIPPING, COMPLETED, CANCELLED, PAYMENT_FAILED — không gửi lúc tạo, không gửi
+    RETURNED vì đã có `RETURN_STATUS`, không gửi khi chính khách đổi), `RETURN_STATUS`, `SUPPORT_MESSAGE` (nhân viên trả lời),
+    `VOUCHER_NEW` (mã công khai bắt đầu hiệu lực), `FAVORITE_ON_SALE` (sản phẩm yêu thích vào chiến dịch giảm giá),
+    `FAVORITE_BACK_IN_STOCK` (mặt hàng yêu thích từ hết hàng có hàng lại).
+  - **Staff (EMPLOYEE) và ADMIN — giống nhau:** `ORDER_NEW` (đơn COD mới), `ORDER_PAID` (đơn VNPay đã thanh toán — đơn VNPay chưa trả
+    tiền KHÔNG báo), `RETURN_NEW`, `SUPPORT_NEW` (khách nhắn tin), `LOW_STOCK`, `REVIEW_FLAGGED` (đánh giá bị gắn SENSITIVE).
+  - Không gửi thông báo cho chính người gây ra sự kiện.
+  - **Fan-out:** mỗi người nhận một dòng `notifications` (giữ `user_id`, không thêm bảng). Thông báo cho nhân viên tạo một dòng cho
+    mỗi EMPLOYEE/ADMIN đang hoạt động lúc sự kiện xảy ra.
+- **Lý do:** giữ đúng schema và API sẵn có (`GET /notifications` dùng chung mọi role); trạng thái đã đọc riêng từng người; số nhân
+  viên nhỏ nên số dòng không đáng kể.
+- **Phương án khác đã cân nhắc:** một dòng cho cả role + bảng `notification_reads` (nhân viên mới vẫn thấy thông báo cũ, nhưng thêm
+  bảng ngoài 22 bảng, truy vấn và `unreadCount` phức tạp hơn); Admin có loại riêng (chưa có nhu cầu).
+- **Đánh đổi:** nhân viên tạo SAU sự kiện không thấy thông báo cũ. Voucher công khai gửi cho mọi khách → insert theo lô.
+
+### 2026-11-27 — D-43: Thông báo cần xử lý có trạng thái "đã xử lý"; thông báo lặp được gộp
+- **Bối cảnh:** với fan-out, khi nhân viên A đã xác nhận đơn thì nhân viên B vẫn thấy thông báo "đơn mới" như chưa ai làm; chat và
+  tồn kho sinh nhiều sự kiện liên tiếp cho cùng một đối tượng.
+- **Quyết định:**
+  - Cột `ref_type`/`ref_id` (đối tượng liên quan), `resolved_at`/`resolved_by` (NULL + `resolved_at` có giá trị = Hệ thống). Loại
+    **cần xử lý** và điều kiện: `ORDER_NEW` — đơn rời PENDING; `ORDER_PAID` — đơn CONFIRMED → SHIPPING; `RETURN_NEW` — yêu cầu
+    APPROVED/REJECTED; `SUPPORT_NEW` — một nhân viên trả lời khách đó; `LOW_STOCK` — khả dụng > ngưỡng; `REVIEW_FLAGGED` — không còn
+    đánh giá nào đang chờ (đúng bộ lọc `status=SENSITIVE` của `/admin/reviews`).
+  - Xử lý xong → đánh dấu MỌI dòng đang mở cùng `(type, ref_type, ref_id)` và đẩy WS `RESOLVED` cho những người đó. `unreadCount`
+    chỉ đếm dòng chưa đọc VÀ chưa xử lý. `resolved_by` chỉ ghi nhân viên; đơn bị khách tự huỷ hoặc job huỷ quá hạn → `resolved_by`
+    NULL (hiện "Hệ thống").
+  - **Gộp:** `group_key` khác NULL = dòng gộp đang mở, unique một phần `(user_id, group_key)`; sự kiện mới ghi bằng `INSERT … ON
+    CONFLICT DO UPDATE` (`event_count + 1`, nội dung mới nhất, `created_at = now()`, `is_read = false`). Áp cho `SUPPORT_MESSAGE`
+    (theo khách, đóng nhóm khi đọc), `FAVORITE_BACK_IN_STOCK` (theo mặt hàng, đóng nhóm khi đọc — kho dao động 0 ↔ 1 không sinh
+    nhiều dòng; thêm 2026-11-27, D-47), `SUPPORT_NEW` (theo khách), `LOW_STOCK` (theo mặt hàng), `REVIEW_FLAGGED` (một nhóm) — ba
+    loại sau đóng nhóm khi đã xử lý.
+  - Chống hai người cùng thao tác vẫn nằm ở tầng nghiệp vụ (`INVALID_STATUS_TRANSITION` của đơn và trả hàng); thông báo chỉ giúp
+    người khác biết sớm.
+- **Lý do:** người nhận thấy ngay "Đã xử lý bởi X lúc …" mà không phải mở từng đơn; badge không đếm việc đã có người làm; một câu SQL
+  nên hai sự kiện cùng lúc không tạo hai dòng gộp.
+- **Phương án khác đã cân nhắc:** chỉ dựa vào trang đối tượng (badge vẫn đếm việc đã xong); hàng đợi việc dùng chung có "nhận xử lý"
+  (quá phạm vi).
+
+### 2026-11-27 — D-44: Sắp hết hàng dùng ngưỡng chung, theo dõi ở mức sản phẩm và combo
+- **Bối cảnh:** cần quyết định ngưỡng cho `LOW_STOCK` và theo dõi tới mức nào.
+- **Quyết định:** dùng `app.inventory.low-stock-threshold` (đã có, mặc định 5 — cùng ngưỡng với bộ lọc "sắp hết" của trang Tồn kho).
+  Báo khi khả dụng (`stock − reserved`) của sản phẩm (tổng mọi biến thể) hoặc combo sau một lần đổi kho ≤ ngưỡng (0 = "hết hàng");
+  hết báo khi > ngưỡng. `inventory` phát `StockLevelsChangedEvent` (khả dụng trước/sau) ở mọi chỗ đổi `stock`/`reserved` của
+  sản phẩm/combo (gồm đóng gói / tháo combo); cũng dùng cho `FAVORITE_BACK_IN_STOCK` (trước ≤ 0 < sau).
+  - Listener đọc lại khả dụng HIỆN TẠI lúc xử lý (hai lần đổi kho có thể tới hàng đợi lệch thứ tự commit): > ngưỡng → đã xử lý
+    (người xử lý = nhân viên nhập/đóng gói/duyệt trả hàng; huỷ đơn → Hệ thống); ≤ ngưỡng và lần đổi làm GIẢM khả dụng (mặt hàng
+    đang bán) → báo / gộp ("Còn N", chưa đọc lại); ≤ ngưỡng nhưng TĂNG → chỉ sửa số trên dòng đang mở, không báo lại.
+  - Cùng cách "chỉ sửa số" cho `REVIEW_FLAGGED`: kiểm duyệt bớt hàng chờ (ẩn, đánh dấu an toàn, xoá, khách sửa bỏ từ nhạy cảm) →
+    sửa "Có N đánh giá…" không báo lại; về 0 → đã xử lý; nhân viên hiện lại một đánh giá SENSITIVE → báo các nhân viên khác.
+- **Lý do:** không thêm cột vào `products`/`product_combos`; một định nghĩa "sắp hết" cho cả trang Tồn kho và thông báo.
+- **Phương án khác đã cân nhắc:** ngưỡng riêng từng sản phẩm (thêm cột + giao diện); báo theo từng biến thể màu/size (để sau);
+  job quét định kỳ (trễ, không biết được lúc từ 0 lên có hàng).
+
+### 2026-11-27 — D-45: Voucher / chiến dịch được công bố bằng job, đánh dấu `announced_at`
+- **Bối cảnh:** voucher và chiến dịch có `start_date` trong tương lai; giá sau chiến dịch tính động (`@Formula`) nên không có sự kiện
+  nào lúc chiến dịch bắt đầu.
+- **Quyết định:** cột `announced_at` (nullable) ở `vouchers` và `discount_campaigns`. `PromotionAnnouncementJob` (module
+  `promotion`, mỗi `app.notification.announce-job-delay` = 60s) khoá bằng `FOR UPDATE SKIP LOCKED` các voucher `is_public AND
+  is_active AND start_date <= now < expiry_date AND used_count < quantity AND announced_at IS NULL` và chiến dịch `is_active AND
+  start_date <= now < end_date AND announced_at IS NULL`, gán `announced_at` rồi phát `VoucherAnnouncedEvent` / `CampaignStartedEvent`.
+  Migration gán `announced_at = now()` cho dữ liệu đã có (không gửi hàng loạt mã/chiến dịch cũ khi triển khai). Sửa voucher/chiến
+  dịch sau khi đã công bố không gửi lại. Mã đang ẩn / tắt / hết lượt thì chưa gán `announced_at` — mở công khai / bật / còn lượt
+  sau đó (trong hạn) mới được công bố. Mỗi lô 50 dòng một transaction; lần chạy đầu sau một chu kỳ kể từ khi khởi động. Fan-out
+  `VOUCHER_NEW` tới mọi khách chạy trên hàng đợi thông báo (D-46), theo lô `fan-out-batch-size` — không dùng `@Async`.
+- **Lý do:** một đường đi duy nhất cho cả "tạo xong là hiệu lực ngay" và "hẹn giờ"; công bố đúng một lần kể cả khi job chạy chồng.
+- **Phương án khác đã cân nhắc:** phát sự kiện ngay khi admin tạo (bỏ sót voucher hẹn giờ); kiểm trùng bằng cách tìm trong
+  `notifications` (chậm và sai khi chưa có khách nào).
+
+## Trả hàng (2026-11-23)
+
+### 2026-11-23 — D-41: Trả hàng có ảnh, lý do chọn sẵn; nhân viên duyệt là hoàn tất
+- **Bối cảnh:** người dùng (Người 1) muốn luồng giống sàn TMĐT: sau khi nhận hàng, khách nhập thông tin, chụp hoặc tải 1–2 ảnh
+  rồi gửi; nhân viên duyệt là xong. D-07 / BR-9 cũ có 3 bước (duyệt → nhận lại hàng → COMPLETED) và lý do là chữ tự do.
+- **Quyết định:**
+  - Khách (đơn của mình, COMPLETED, trong `app.return.window-days` = 7 ngày từ `completed_at`, chưa có yêu cầu) gửi multipart
+    `POST /orders/{id}/returns`: `reason` (1 mã trong 9 lý do cố định — `ReturnReason`), `description?` (≤ 2000), `images` 1–2
+    ảnh (JPG/PNG/WEBP ≤ 5MB, lưu Cloudinary thư mục `returns`). Phương án duy nhất: trả hàng và hoàn tiền, vẫn trả nguyên đơn.
+  - `refund_amount` = tạm tính − giảm giá lúc gửi (phí vận chuyển không hoàn), chỉ để hiển thị; hoàn tiền vẫn làm ngoài hệ thống.
+  - Trạng thái yêu cầu: `PENDING → APPROVED | REJECTED`; bỏ `COMPLETED`. Duyệt = cộng lại tồn kho từng dòng (theo biến thể —
+    D-40; ghi nhật ký RETURN) + đơn `COMPLETED → RETURNED` trong cùng transaction. Từ chối bắt buộc ghi chú, đơn giữ COMPLETED,
+    không gửi lại được.
+  - Kiểm điều kiện trước khi tải ảnh lên, rồi khoá đơn và kiểm lại trước khi lưu (không giữ khoá trong lúc gọi Cloudinary).
+    Thứ tự khoá khi duyệt: orders → return_requests → products → product_combos → product_variants.
+  - Route mới: `/account/orders/[id]/return` (form), `/admin/returns/[id]` (chi tiết + duyệt / từ chối).
+- **Lý do:** ảnh giúp nhân viên quyết định mà không cần trao đổi thêm; bỏ bước "đã nhận hàng" theo yêu cầu, đồ án không theo dõi
+  vận đơn chiều trả.
+- **Phương án khác đã cân nhắc:** giữ 3 bước của D-07 (người dùng không muốn); trả từng dòng hàng (quá phạm vi, giữ D-07: trả
+  nguyên đơn).
+- **Ảnh hưởng:** migration `V16__return_request_details.sql` (cột `description`, `image_urls`, `refund_amount`; CHECK lý do và
+  trạng thái mới). Thông báo / email cho từng bước chưa làm (module notification chưa có). Cloudinary phải được cấu hình
+  (`CLOUDINARY_*`) thì khách mới tải ảnh lên được (`IMAGE_UPLOAD_FAILED`).
+- **Thay thế một phần D-07:** bỏ bước "xác nhận đã nhận hàng"; phần còn lại của D-07 (trả nguyên đơn, 1 yêu cầu/đơn, hoàn
+  tiền thủ công) giữ nguyên.
+
+## Giỏ hàng / đơn hàng theo biến thể (2026-11-23)
+
+### 2026-11-23 — D-40: Giỏ hàng và đơn hàng lưu biến thể; giữ chỗ / trừ kho theo biến thể
+- **Bối cảnh:** D-37 thêm biến thể nhưng giỏ / đơn chỉ lưu sản phẩm → giỏ không hiện màu / size khách chọn, nhân viên
+  không biết giao size nào, đơn chỉ trừ tổng nên phải phân bổ tay, và có thể bán vượt một size hết hàng khi tổng còn hàng.
+- **Quyết định:**
+  - `cart_items.variant_id` (bắt buộc với dòng sản phẩm). Cùng sản phẩm khác màu / size là hai dòng giỏ; thêm lại cùng biến
+    thể thì cộng dồn. `POST /cart/items` nhận `variantId`; bỏ trống chỉ được khi sản phẩm có đúng 1 biến thể.
+  - Khả dụng của dòng giỏ / khi đặt = `min(stock − reserved của biến thể, available của sản phẩm)`; biến thể tắt bán coi như
+    ngừng kinh doanh (PRODUCT_INACTIVE).
+  - `order_items.variant_id` + `variant_title` (snapshot, BR-4). Hiện ở trang đặt thành công, chi tiết đơn của khách và admin,
+    tên hàng gửi GHN.
+  - Tồn kho (BR-2): dòng có biến thể đổi cả tổng sản phẩm và biến thể (giữ chỗ khi tạo, trừ khi CONFIRMED, trả khi huỷ /
+    PAYMENT_FAILED). Biến thể duy nhất không giữ chỗ riêng (tồn và giữ chỗ là của sản phẩm). Khoá theo thứ tự sản phẩm →
+    combo → biến thể → voucher.
+  - Đơn cũ (trước V15, `variant_id` NULL) giữ cách cũ: chỉ đổi tổng, vẫn phân bổ tay ở trang Tồn kho.
+  - Migration V15: dòng giỏ cũ của sản phẩm 1 biến thể được gán biến thể đó; dòng của sản phẩm nhiều biến thể bị xoá (không biết
+    khách muốn màu / size nào). Xoá biến thể ở admin → dòng giỏ của nó bị xoá theo, dòng đơn giữ `variant_title`.
+- **Lý do:** bán đúng hàng khách chọn mà không đổi giá (mọi biến thể cùng giá — D-37) và không phải sửa luồng thanh toán.
+- **Phương án khác đã cân nhắc:** chỉ lưu tên biến thể vào dòng giỏ / đơn, vẫn trừ tổng → không chặn được bán vượt theo size,
+  vẫn phải phân bổ tay.
+- **Ảnh hưởng:** migration `V15__cart_order_variants.sql`; API `POST /cart/items`, `Cart`, `OrderPreview`, `OrderDetail`,
+  `details.items` của OUT_OF_STOCK (api.md). Trang So sánh: sản phẩm có màu / size chuyển sang trang sản phẩm để chọn.
+
+## Tìm kiếm (2026-11-14)
+
+### 2026-11-14 — D-39: Tìm kiếm dùng PostgreSQL `unaccent` + `pg_trgm`, không dùng Elasticsearch
+- **Bối cảnh:** FR-07 chỉ yêu cầu tìm không phân biệt hoa thường theo tên (và tiêu đề bài viết). Dữ liệu nhỏ (~400 sản phẩm, vài combo và bài viết). Muốn thêm gợi ý khi gõ và chịu lỗi gõ sai. Không có tài liệu nào trong repo yêu cầu Elasticsearch (timeline 12 tuần nằm ngoài repo; nhóm xác nhận hiện chưa bắt buộc).
+- **Quyết định:** Dùng extension `unaccent` và `pg_trgm` của PostgreSQL (migration V14), hàm bọc `f_unaccent` IMMUTABLE và chỉ mục GIN trigram. Chịu lỗi gõ sai ở hai chỗ, KHÔNG trộn kết quả mờ vào danh sách: dòng "Có phải bạn muốn tìm…?" (`suggestion` của `GET /search`) khi không có kết quả, và danh sách gợi ý khi gõ (`GET /search/suggestions`, chỉ sản phẩm và combo).
+- **Lý do:** Không thêm dịch vụ (Elasticsearch cần ~1 GB RAM, thêm container cho CI và triển khai). Không phải đồng bộ chỉ mục mỗi khi đổi giá chiến dịch (tính động theo ngày), tồn kho, `is_active`, bài nháp / đã xuất bản. Một nguồn dữ liệu nên kết quả không lệch. Không sửa code tìm kiếm của `catalog` / `combo` (Người 2): kết quả chính vẫn đi qua `ProductService` / `ComboService`.
+- **Hạn chế đã biết:** lỗi đảo chữ ngắn ("lue" thay vì "leu") không sửa được (trigram ≈ 0,25); gợi ý chỉ sửa theo từ vựng đã có trong dữ liệu; từ khoá dưới 4 ký tự không bật khớp gần giống (trigram quá nhiễu).
+- **Phương án khác:** Elasticsearch / OpenSearch (tốt hơn ở dữ liệu lớn, đồng nghĩa, xếp hạng, nhưng nặng và phải đồng bộ); trộn kết quả mờ thẳng vào danh sách (phải viết lại việc lấy sản phẩm / combo hoặc sửa file của Người 2). Nếu sau này bắt buộc Elasticsearch: làm như một việc riêng, đặt sau một interface `SearchEngine`.
+
+## Danh mục (2026-11-07)
+
+### 2026-11-07 — D-38: Danh mục tối đa 2 cấp, mỗi loại hàng một chỗ
+- **Bối cảnh:** seed V3 chép menu wetrek 3 tầng chia theo hoạt động (Cắm trại / Leo núi / Du lịch…) — một loại hàng nằm
+  dưới nhiều hoạt động. DB chỉ cho 1 danh mục cha nên mỗi bản sao thành danh mục riêng: 273 danh mục cho 401 sản phẩm,
+  44 tên lặp ở 2–3 nhánh (vd. "Túi ngủ" ×3), 174 danh mục đúng 2 sản phẩm, 47 danh mục 0–1 sản phẩm; sản phẩm cùng loại bị
+  chia lẻ (vào "Giày leo núi" chỉ thấy một phần).
+- **Quyết định:**
+  - Danh mục = loại hàng (nó là gì), không phải hoạt động. Mỗi loại hàng một chỗ; tối đa 2 cấp — danh mục cha chỉ được
+    là danh mục cấp 1. Danh mục đang có con hoặc gắn combo (D-23) phải ở cấp 1. Bảng `categories` không đổi.
+  - Seed `V11__seed_category_tree_and_variants.sql` (dev): 9 nhóm × 59 danh mục con — Lều & Chỗ ngủ, Nấu ăn & Nước uống, Đèn & Điện tử,
+    Balo & Túi, Dụng cụ & An toàn, Trang phục, Giày dép, Bơi lặn & Thể thao nước, Xe đạp. Mỗi danh mục con đúng một loại
+    hàng, không ghép kiểu "Mũ - Khăn - Găng tay" (tách thành Mũ, Khăn, Găng tay); bỏ tên rỗng (Chăn, Giường). Bỏ Xe Máy,
+    Ô Tô (không phải đồ dã ngoại). Sản phẩm, combo chuyển theo bảng ánh xạ trong file — sản phẩm seed ở danh mục ghép cũ
+    xếp từng cái theo slug; sản phẩm Xe Máy / Ô Tô đã có đơn, giỏ, combo hoặc nhật ký kho thì chỉ ẩn.
+  - Admin: đổi danh mục cha ngay trong form sửa (chỉ chọn danh mục cấp 1); bỏ hộp "Chuyển vị trí".
+  - Menu cửa hàng: dưới mỗi danh mục cấp 2 hiện 3 sản phẩm bán chạy (`GET /products/best-sellers`) thay cho danh mục cấp 3
+    cũ; bán chạy = tổng số lượng trong đơn CONFIRMED/SHIPPING/COMPLETED, hoà thì nhiều đánh giá, rồi mới hơn.
+- **Để sau:** một loại hàng hiện ở nhiều chỗ trong menu (menu cấu hình riêng trỏ cùng một trang danh mục) — không cần
+  danh mục nhiều cha.
+
+## Biến thể sản phẩm (2026-11-07)
+
+### 2026-11-07 — D-37: Biến thể sản phẩm tối đa 2 chiều, mọi biến thể cùng giá (quản lý ở admin)
+- **Bối cảnh:** D-24 tách mỗi màu/size thành một sản phẩm riêng → một mẫu áo nhiều màu × nhiều size sinh hàng chục sản
+  phẩm trùng mô tả/ảnh, khách không chọn được phân loại trên một trang. Cửa hàng đồ dã ngoại thật quản lý tồn kho theo
+  từng màu/size.
+- **Quyết định:**
+  - Sản phẩm có tối đa 2 tuỳ chọn (`product_options`, vd. Màu sắc, Size), mỗi tuỳ chọn có các giá trị
+    (`product_option_values`). Biến thể (`product_variants`) = một tổ hợp giá trị; server tự sinh đủ mọi tổ hợp
+    (≤ 100). Sản phẩm không có tuỳ chọn có đúng 1 biến thể mặc định.
+  - Mọi biến thể cùng giá với sản phẩm (không có cột giá riêng).
+  - Tồn kho: `products.stock_quantity`/`reserved_quantity` GIỮ NGUYÊN — giỏ hàng / đơn hàng (Người 1) vẫn giữ chỗ và trừ
+    kho theo tổng sản phẩm, không sửa code của họ. `product_variants.stock_quantity` là tồn chi tiết; nhập/xuất/kiểm kê,
+    đóng gói/tháo combo đổi cả biến thể và tổng.
+  - Đơn hàng chỉ trừ tổng → phần chênh Σ tồn biến thể − tồn sản phẩm = "hàng đã bán chưa phân bổ"; nhân viên trừ vào
+    đúng biến thể khách mua ở trang Tồn kho (`allocateSold`, ghi nhật ký EXPORT, tổng không đổi). Sản phẩm chỉ 1 biến
+    thể: tồn biến thể luôn bằng tồn sản phẩm, không cần phân bổ.
+  - ~~Cửa hàng chưa cho khách chọn biến thể (giỏ hàng chưa lưu biến thể).~~ Đã làm ở D-40.
+  - SKU không bắt buộc, không trùng — mã hàng nội bộ để kho / nhà cung cấp tra cứu, in nhãn.
+  - Tuỳ chọn và giá trị nhận diện theo id: đổi tên vẫn giữ biến thể và tồn kho. Thêm tuỳ chọn mới thì biến thể cũ chuyển
+    sang giá trị đầu tiên của tuỳ chọn đó (mang theo tồn kho). Biến thể còn tồn kho / đã dùng trong combo / đã có lịch sử
+    kho không xoá được — chỉ tắt bán (`is_active=false`, không hiện ở cửa hàng, không tính vào khả dụng).
+  - Combo: mỗi dòng là một biến thể cụ thể (`combo_items.variant_id`); đóng gói/tháo trừ/trả kho biến thể đó.
+  - Trang Tồn kho: nhập/xuất/kiểm kê theo biến thể; `inventory_logs` thêm `variant_id` (giữ `product_id` để lọc theo sản phẩm).
+- **Để sau:** ảnh theo màu (`images.option_value_id`); gộp các sản phẩm đang tách riêng theo màu/size thành một sản phẩm
+  nhiều biến thể.
+- **Để sau (Người 1):** `cart_items.variant_id`, `order_items.variant_id`, giữ chỗ / trừ kho theo biến thể; khi đó bỏ bước
+  phân bổ tay và cho khách chọn màu/size ở trang sản phẩm. → **Đã làm ở D-40 (2026-11-23).**
+- **Ảnh hưởng:** migration `V10__product_variants.sql` (dữ liệu cũ: mỗi sản phẩm → 1 biến thể mặc định mang nguyên tồn kho;
+  không xoá cột nào của `products`). Khoá dòng theo thứ tự sản phẩm → combo → biến thể (database.md mục 6).
+
+## Tồn kho (2026-10-31, đánh số lại sau khi gộp dev)
+
+### 2026-10-31 — D-36: Combo chỉ giảm tay ở trang Tồn kho; đóng gói/tháo ghi nhật ký kho
+- **Bối cảnh:** kho combo tăng bằng đóng gói (trừ hàng lẻ — D-22). Nếu trang Tồn kho cho nhập tay combo như sản phẩm, kho
+  combo tăng mà kho lẻ không giảm → có bộ combo "không có nguồn", bán ra là thiếu hàng lẻ thật.
+- **Quyết định:**
+  - Sản phẩm: nhập (IMPORT +), xuất (EXPORT −), kiểm kê (ADJUST ±).
+  - Combo: KHÔNG nhập tay; chỉ xuất/giảm tay khi bộ combo hỏng/mất (kho lẻ không đổi). Thêm bộ combo bằng Đóng gói, bớt
+    bằng Tháo — làm được ngay ở trang Tồn kho; ADMIN và EMPLOYEE đều dùng được (việc của kho).
+  - Đóng gói/tháo ghi `inventory_logs` (BR-8 mở rộng): combo ± số bộ và từng sản phẩm thành phần ∓ số lượng, ghi chú
+    "Đóng gói/Tháo N bộ combo …" — truy được vì sao hàng lẻ giảm.
+- **Ảnh hưởng:** migration `V9__inventory_logs.sql` (bảng có trong báo cáo, thêm `combo_id`). `/admin/combos/{id}/pack|unpack`
+  mở cho EMPLOYEE.
+
+## Đánh giá sản phẩm / combo (2026-11-06)
+
+Bổ sung cho D-09 (D-09 vẫn giữ nguyên: 1 đánh giá / user / mặt hàng, chỉ khi đã mua, chủ sửa/xoá cứng được).
+
+### 2026-11-06 — D-35: Điểm trung bình và số lượt đánh giá tính bằng `@Formula`
+- **Bối cảnh:** BR-10 cấm lưu cột tổng hợp. `averageRating`/`reviewCount` cần có ở `ItemSummary` (mọi danh sách), `ProductDetail`,
+  `ComboSummary`, `ComboDetail`, giỏ hàng — đang trả cứng `null`/0.
+- **Quyết định:** `Product` và `ProductCombo` có 2 thuộc tính chỉ đọc (`@Formula`): `averageRating` =
+  `ROUND(AVG(rating), 1)` và `reviewCount` = `COUNT(*)` trên `reviews` của mặt hàng, **bỏ đánh giá bị ẩn**. Cùng cách với
+  `salePrice` (D-30). Endpoint `.../reviews/summary` dùng cùng điều kiện nên không lệch.
+- **Lý do:** đúng BR-10; catalog/combo/cart không gọi sang module `review`; mọi nơi map DTO dùng được ngay, không N+1.
+- **Đánh đổi:** entity của `catalog`/`combo` chứa SQL đọc bảng `reviews`; mỗi dòng thêm 2 subquery (có index
+  `idx_reviews_product_id_created_at`, `idx_reviews_combo_id_created_at`).
+- **Phương án khác:** cột tổng hợp + cập nhật khi viết/xoá (trái BR-10, dễ lệch); gọi `ReviewQueryService` theo lô ở từng nơi
+  map DTO (phụ thuộc chéo nhiều module, dễ quên một nơi).
+
+### 2026-11-06 — D-34: Bỏ trang "Đánh giá của tôi" (`/account/reviews`, `GET /users/me/reviews`)
+- **Bối cảnh:** use case *Manage review* (báo cáo Phase1_v4) gắn với trang `/account/reviews`. Người dùng (Người 4) thấy trang
+  này thừa vì khách luôn đánh giá từ đơn hàng hoặc trang mặt hàng.
+- **Quyết định:** không làm `/account/reviews` và `GET /users/me/reviews`. *Manage review* thực hiện ở 2 nơi:
+  trang chi tiết sản phẩm/combo (khối "Đánh giá của bạn": sửa/xoá) và từng dòng hàng ở `/account/orders/[id]` (nút "Xem đánh giá").
+  Thêm `GET /reviews/mine?productId=|comboId=` để lấy đánh giá của chính mình cho 1 mặt hàng, và `OrderDetail.items[].myReviewId`.
+- **Lý do:** bớt 1 trang + 1 endpoint, chức năng của use case vẫn đủ. Khi bảo vệ: nêu *Manage review* được dời sang 2 trang trên.
+- **Phương án khác:** giữ trang riêng như báo cáo (thêm việc, trùng chức năng).
+
+### 2026-11-06 — D-33: Tự làm mờ đánh giá có ngôn từ không phù hợp bằng từ điển
+- **Bối cảnh:** người dùng muốn hệ thống tự phát hiện nội dung không lành mạnh và làm mờ, người xem bấm "Hiển thị" mới đọc.
+  Upload ảnh/video trong đánh giá đã bị bỏ, chỉ còn chữ.
+- **Quyết định:**
+  - Chỉ dùng **từ điển từ cấm tiếng Việt** là file trong code (`backend/src/main/resources/moderation/vi-banned-words.txt`), nhóm sửa
+    và commit; không có giao diện sửa từ điển. Từ điển chia `[accented]` (so trên chữ còn dấu — từ bỏ dấu sẽ trùng từ thường,
+    vd. `lồn`/`lon`, `ngu`/`ngủ`), `[plain]` (so sau khi bỏ dấu), `[abbr]` (teencode, khớp nguyên token), `[allow]` (cụm hay bắt nhầm).
+  - Trước khi so: chuẩn hoá Unicode NFC, bỏ ký tự vô hình, chữ thường, nối chữ cái đơn bị chèn ký tự (`đ.m` → `đm`), đổi leetspeak
+    trên token lẫn chữ–số, gộp chữ lặp ≥ 3. So theo ranh giới từ (`dm` không khớp trong `admin`).
+  - Chạy đồng bộ mỗi lần viết/sửa; bắt được → `moderation_status = SENSITIVE`, lưu `flagged_terms`. **Không chặn đăng.**
+  - Giao diện **làm mờ cả nội dung** (tên, sao, ngày vẫn hiện) + cảnh báo + nút "Hiển thị" (CSS blur — mục đích tránh vô tình đọc,
+    không phải giấu dữ liệu). Chủ đánh giá thấy rõ kèm ghi chú. Đánh giá bị mờ vẫn tính điểm.
+  - Từ điển chỉ chứa từ thô tục, tình dục (nghĩa tục), lăng mạ, kỳ thị, đe doạ — **không** chứa từ chê bai sản phẩm.
+- **Lý do:** miễn phí, chạy offline, kết quả xác định nên viết test được; dễ trình bày khi bảo vệ.
+- **Giới hạn đã biết:** không hiểu ngữ cảnh; bỏ sót câu xúc phạm không dùng từ tục và từ tục viết không dấu trùng từ thường →
+  nhân viên xử lý bằng "Ẩn" (D-31).
+- **Phương án khác:** API AI kiểm duyệt (hiểu ngữ cảnh nhưng cần API key, tốn phí, chậm) — để ở hướng phát triển, cắm thêm sau
+  interface `ContentModerator`; thay từ cấm bằng `***` (mất ngữ cảnh); chặn không cho đăng (khách bị chặn nhầm).
+
+### 2026-11-06 — D-32: Lọc đánh giá theo số sao; tách danh sách và tổng quan
+- **Bối cảnh:** api.md cũ trả `{averageRating, reviewCount, items}` từ `GET /products/{id}/reviews` — không khớp format phân trang
+  chung (`data` là mảng + `pagination`) và không có phân bố sao để làm bộ lọc.
+- **Quyết định:** `GET /products|combos/{id}/reviews?rating=1..5&page&limit` trả `[Review]` + `pagination`;
+  `GET /products|combos/{id}/reviews/summary` trả `{averageRating, reviewCount, ratingCounts}`. Giao diện: thanh phân bố 5★→1★
+  bấm để lọc + nút lọc "Tất cả · 5★ … 1★". Chỉ sắp xếp mới nhất trước.
+- **Lý do:** giữ đúng format phân trang chung; lọc không làm đổi tổng quan.
+- **Phương án khác:** nhét tổng quan vào mỗi trang danh sách (lặp dữ liệu, trái format chung).
+
+### 2026-11-06 — D-31: Nhân viên ẩn/hiện lại/đánh dấu an toàn đánh giá; chỉ Admin xoá
+- **Bối cảnh:** báo cáo không có chức năng quản trị đánh giá. Người dùng yêu cầu làm trong đợt này, cùng với làm mờ tự động (D-33).
+- **Quyết định:**
+  - Trang `/admin/reviews` (Employee + Admin): lọc theo khách/mặt hàng, loại, số sao, trạng thái (`VISIBLE`/`HIDDEN`/`SENSITIVE`).
+  - **Ẩn** (bắt buộc lý do ≤ 500 ký tự), **Hiện lại**, **Đánh dấu an toàn** (`SENSITIVE` → `CLEARED`): Employee + Admin.
+    **Xoá cứng**: chỉ Admin (khách viết lại được).
+  - Thêm cột `reviews.is_hidden`, `hidden_reason`, `hidden_by`, `hidden_at`, `moderation_status`, `flagged_terms` (vẫn 22 bảng).
+  - Đánh giá bị ẩn: không hiện công khai, không tính điểm; chủ thấy kèm lý do, **không sửa được** (`REVIEW_HIDDEN`), chỉ xoá;
+    xoá rồi viết lại thì đi qua kiểm duyệt như mới (chấp nhận khả năng lách, nhân viên ẩn tiếp được).
+  - Hành động của nhân viên không đổi `updated_at` (để "(đã chỉnh sửa)" chỉ phản ánh chủ sửa). Không gửi thông báo khi bị ẩn.
+- **Lý do:** "Ẩn" giữ lại dấu vết để đối chiếu, xoá chỉ dành cho spam; cột trên `reviews` đủ dùng, không cần bảng nhật ký.
+- **Phương án khác:** chỉ có xoá (mất dấu vết); bảng `review_moderation_logs` (vượt 22 bảng).
+
+## Khuyến mãi — voucher và chiến dịch (2026-10-31)
+
+### 2026-10-31 — D-30: Giá sau chiến dịch tính bằng một biểu thức SQL (`Product.salePrice`)
+- **Bối cảnh:** BR-6 yêu cầu một hàm tính giá dùng cho hiển thị và đặt hàng; N2-14 yêu cầu `GET /products` lọc `minPrice`/`maxPrice`
+  và sắp xếp theo **giá sau chiến dịch**. Danh sách sản phẩm đang dùng JPA `Specification` + `Sort` trên cột `price`.
+- **Quyết định:**
+  - Entity `Product` có thuộc tính chỉ đọc `salePrice` (`@Formula`): subquery lấy `MIN` giá sau giảm trên các chiến dịch hiệu lực chứa
+    sản phẩm (PERCENTAGE → `ROUND(price × (100 − value) / 100)`, FIXED_AMOUNT → `GREATEST(price − value, 0)`), không có thì `price`.
+  - `PricingService.unitPrice(Product)` trả `salePrice`; lọc/sắp xếp dùng thuộc tính `salePrice` trong `Specification`/`Sort`.
+    Chỉ có một công thức (SQL) nên danh sách, chi tiết, giỏ, đặt hàng không thể lệch nhau.
+  - "Hiệu lực" theo giờ của PostgreSQL (`now()`), không theo `Clock` của ứng dụng.
+- **Lý do:** lọc/sắp xếp đúng khi có phân trang mà không viết lại query thành native; giá luôn đúng thời gian thực, không cần job.
+- **Đánh đổi:** entity của `catalog` chứa SQL đọc bảng của `promotion`; mỗi lần đọc sản phẩm chạy thêm một subquery có index
+  (`idx_discount_campaign_products_product_id`). Test liên quan thời gian đặt mốc tương đối với giờ DB.
+- **Phương án khác:** cột `products.sale_price` tính sẵn + job (trễ, dễ lệch giá); tính trong Java sau khi lấy trang (sai khi lọc/sắp xếp).
+
+### 2026-10-31 — D-29: Voucher công khai — khách nhập mã hoặc chọn từ danh sách; không có ví voucher cá nhân
+- **Bối cảnh:** báo cáo chỉ có "Apply promotion code" (khách tự nhập). Không có kênh nào cho khách biết mã đang có.
+- **Quyết định:**
+  - Cột mới `vouchers.is_public` (mặc định `true`). Mã công khai hiện ở popup voucher trang `/cart` (`GET /vouchers/available`,
+    tính trên giỏ hiện tại, kèm lý do chưa dùng được) và thanh PromoBar (`GET /vouchers/public`). Mã ẩn chỉ dùng được khi
+    khách tự nhập (mã gửi riêng qua email, kênh ngoài).
+  - Vẫn giữ ô nhập mã; luật áp dụng giữ nguyên BR-5 (ai có mã đều dùng được, mỗi khách 1 lần).
+  - Không làm ví voucher cá nhân (`user_vouchers`), voucher tặng theo sự kiện, admin tặng mã cho từng khách — ghi vào hướng phát triển.
+- **Lý do:** trải nghiệm gần với sàn TMĐT thật, chỉ thêm 1 cột + 2 endpoint, không đổi luật BR-5.
+- **Phương án khác:** chỉ nhập mã (đúng báo cáo, nhưng khách không biết có mã nào); ví voucher cá nhân (thêm bảng, đổi BR-5, vượt Tier 2).
+
+## Đặt hàng – thanh toán – giao hàng (2026-10-26)
+
+### 2026-10-26 — D-28: Xử lý kết quả VNPay dùng chung cho Return URL và IPN; vận đơn GHN sau khi CONFIRMED
+- **Bối cảnh:** BR-12 cũ: chỉ IPN đổi trạng thái, Return URL chỉ đọc. Khi chạy localhost, VNPay không gọi được IPN nên đơn
+  không bao giờ được xác nhận. Người dùng (Người 1) yêu cầu một hàm dùng chung, gọi ở Return URL trước, chuẩn bị sẵn IPN.
+- **Quyết định:**
+  - `PaymentResultService.handlePaymentResult(method, params)` dùng chung cho `GET /api/vnpay/return` và `GET /api/vnpay/ipn`:
+    kiểm chữ ký → tìm và khoá đơn theo `vnp_TxnRef` → số tiền khớp → payment ≠ PENDING thì bỏ qua (idempotent) → thành công
+    (`vnp_ResponseCode` = `vnp_TransactionStatus` = `00`): payment `SUCCESS`, đơn `PENDING → CONFIRMED` (trừ kho); thất bại:
+    payment `FAILED`, đơn `PAYMENT_FAILED`. Không thêm trạng thái "PAID": "đã thanh toán" = `payments.status = SUCCESS`.
+  - Route theo yêu cầu: trang frontend `/payment/vnpay-return` (= `VNP_RETURN_URL`) gửi nguyên query cho
+    `GET /api/vnpay/return`; IPN `GET /api/vnpay/ipn` trả `{RspCode, Message}` (00, 01, 02, 04, 97, 99). Thay
+    `/payments/vnpay/return|ipn` cũ.
+  - Return URL và IPN về cùng lúc: khoá dòng `orders` khiến chúng chạy lần lượt; lần sau nhận `ALREADY_PROCESSED` / `02`.
+  - `vnp_TxnRef` = `orders.order_code` (duy nhất, mỗi đơn thanh toán một lần); `vnp_ExpireDate` = tạo đơn + `app.order.payment-timeout`.
+  - Đơn chuyển `CONFIRMED` (VNPay đã trả / nhân viên xác nhận COD) phát `OrderStatusChangedEvent`; `OrderShipmentListener`
+    (`@Async`, `AFTER_COMMIT`) tạo vận đơn GHN: COD thu hộ `final_amount`, VNPay thu hộ 0. Lỗi GHN không ảnh hưởng đơn — ghi
+    `orders.shipping_order_error`, tạo lại được (`OrderShipmentService.createShipment`). Tắt bằng `app.ghn.auto-create-shipment`.
+  - Cột bổ sung trên `orders`: `shipping_district_id`, `shipping_ward_code`, `shipping_order_code`, `shipping_order_error`.
+- **Khi deploy:** khai báo IPN URL `https://<backend>/api/vnpay/ipn` ở cổng merchant VNPay; IPN là đường xử lý chính, Return URL
+  chỉ là đường dự phòng (cùng hàm, an toàn khi lặp). Khách tự gọi lại Return URL không làm gì được vì phải có chữ ký đúng.
+- **Phương án khác:** chỉ IPN (đúng BR-12 cũ) — không thử được ở localhost nếu không có ngrok.
+
+
+### 2026-10-26 — D-27: Tích hợp GHN (giao hàng nhanh) cho địa chỉ, phí ship và vận đơn
+- **Bối cảnh:** Người dùng (Người 1) yêu cầu tích hợp GHN staging: dropdown Tỉnh/Quận/Phường ở trang thanh toán, phí ship
+  tự tính theo địa chỉ, tạo vận đơn khi đơn đã thanh toán. Thay thế D-17 (phí cố định) và quyết định 2025 "Không tích hợp
+  API vận chuyển thật".
+- **Quyết định:**
+  - Module backend mới `shipping`: `GhnService` (tỉnh, quận, phường, gói dịch vụ, tính phí, tạo vận đơn, chi tiết vận
+    đơn), `ShippingService` (quy tắc phí), API công khai `/api/shipping/*` (`api.md` 4.12). Token/ShopId chỉ ở backend
+    (`app.ghn.*` ← biến `GHN_*` trong `.env`, backend nạp `.env` qua `spring.config.import`), không bao giờ ra frontend.
+  - Danh mục địa chỉ dùng mã GHN (`ProvinceID`, `DistrictID`, `WardCode`); cache trong bộ nhớ `app.ghn.master-data-cache-ttl`.
+  - Phí ship = phí GHN gói `app.ghn.service-type-id` từ kho (`GHN_FROM_DISTRICT_ID`, `GHN_FROM_WARD_CODE`). Sản phẩm chưa
+    có cân nặng → cân kiện = tổng số món × `app.ghn.default-weight` (gram), kích thước kiện cố định `app.ghn.parcel-*`.
+  - Giữ ngưỡng miễn phí của D-17: `subtotal − discount ≥ app.shipping.free-threshold` → khách trả 0, shop vẫn trả GHN.
+    Bỏ `app.shipping.fee` (phí cố định).
+  - Vận đơn GHN: shop trả phí GHN (`payment_type_id = 1`), mã đơn Campvivo làm `client_order_code`; thời điểm tạo vận đơn
+    và các cột lưu trên `orders` chốt ở phần VNPay/đơn hàng (D-28).
+  - Lỗi GHN (mạng, 4xx/5xx, chưa cấu hình, địa chỉ không giao được) → `502 SHIPPING_GATEWAY_ERROR`; chi tiết chỉ ghi log.
+- **Lý do:** Phí ship thật theo vùng, có mã vận đơn để theo dõi — sát thực tế hơn cho demo; GHN có môi trường staging miễn phí.
+- **Hạn chế:** cân nặng ước lượng theo số món; địa chỉ khách lưu ở trình duyệt (`users.address` chỉ có chuỗi, D-02) nên
+  địa chỉ cũ không có mã GHN phải chọn lại.
+- **Phương án khác:** giữ phí cố định (D-17) — đơn giản nhưng người dùng yêu cầu GHN; gọi GHN từ frontend — lộ token.
+
 ## Đồng bộ theo báo cáo Phase1_v4 (2026-10-17)
 
 ### 2026-10-17 — D-00: Báo cáo Phase1 là nguồn yêu cầu gốc
@@ -75,6 +499,7 @@ không xoá, chỉ đánh dấu "Đã bị thay thế".
 - **Lý do:** Use case "Add to favorite" trong báo cáo gồm sản phẩm, combo, bài viết.
 
 ### 2026-10-17 — D-07: Có duyệt trả hàng; trả nguyên đơn; hoàn tiền thủ công
+- **Bước "xác nhận đã nhận hàng" bị D-41 (2026-11-23) bỏ: duyệt là hoàn tất.**
 - **Quyết định:** Khách gửi yêu cầu trả hàng cho đơn COMPLETED trong thời hạn cấu hình (mặc
   định 7 ngày). Employee/Admin duyệt/từ chối, rồi xác nhận đã nhận hàng → cộng lại tồn kho, đơn
   chuyển `RETURNED`. Trả nguyên đơn, mỗi đơn tối đa 1 yêu cầu. Hoàn tiền xử lý ngoài hệ thống.
@@ -141,6 +566,7 @@ không xoá, chỉ đánh dấu "Đã bị thay thế".
 - **Lý do:** Frontend đã có các trang này; báo cáo không có bảng tương ứng; thêm cột rẻ hơn thêm bảng.
 
 ### 2026-10-17 — D-17: Phí vận chuyển cố định qua cấu hình
+- **Đã bị thay thế bởi D-27 (2026-10-26):** phí ship lấy từ GHN; chỉ giữ ngưỡng miễn phí `app.shipping.free-threshold`.
 - **Quyết định:** `shipping_fee` = phí cố định (`app.shipping.fee`, mặc định 30000); miễn phí khi
   `subtotal − discount_amount ≥ app.shipping.free-threshold` (mặc định 1000000). Không tính theo
   vùng/khối lượng.
@@ -233,6 +659,7 @@ không xoá, chỉ đánh dấu "Đã bị thay thế".
   danh mục con → 400 `fieldErrors.categoryId`. Form và bộ lọc combo chỉ liệt kê danh mục cấp 1.
 
 ### 2026-10-24 — D-24: Bỏ biến thể, quay về mỗi mặt hàng là một sản phẩm
+- **Bị D-37 (2026-11-07) thay thế: biến thể tối đa 2 chiều, cùng giá.**
 - **Bối cảnh:** thiết kế gốc (quyết định 2025 "Không dùng biến thể", báo cáo Phase1) không có biến thể. D-20
   thêm phân loại một chiều để bán đúng dữ liệu mock, nhưng kéo theo đổi giỏ hàng, đơn hàng (của thành viên
   khác), combo theo phân loại, và còn phát sinh thêm (ảnh theo phân loại, tồn kho theo phân loại…).
@@ -264,45 +691,6 @@ không xoá, chỉ đánh dấu "Đã bị thay thế".
   lưu sang combo — đổi ảnh sản phẩm thì combo hiển thị theo.
 - **Dữ liệu:** không đổi cấu trúc bảng. Seed V5 không còn chèn ảnh riêng cho combo (dùng ảnh sản phẩm).
 
-### 2026-10-25 — D-27: Nâng Spring Boot 3.3.0 → 3.5.16; PostgreSQL dùng image có pgvector
-- **Bối cảnh:** chatbot AI (FR-28, D-28) dùng Spring AI. Spring AI 1.x chạy trên Spring Boot 3.5; Spring AI 2.0 đòi
-  Spring Boot 4 (Spring Framework 7, Jackson 3) — đổi lớn, không đáng cho đồ án. Embedding cần extension pgvector.
-- **Quyết định:**
-  - `spring-boot-starter-parent` 3.5.16; springdoc 2.8.17 (bản 2.6 làm Swagger lỗi `NoSuchMethodError` với
-    Spring Framework 6.2). Không lên Boot 4.
-  - PostgreSQL giữ bản 16, đổi image `postgres:16` → `pgvector/pgvector:pg16` (cùng PostgreSQL 16 + extension
-    `vector`) ở compose, Testcontainers và CI. Volume dữ liệu cũ dùng tiếp được, không cần dump/restore.
-- **Đã kiểm:** 123/123 test backend trên Boot 3.5.16 với `postgres:16`, `pgvector/pgvector:pg16` và `pg18`; chạy app
-  với seed V1–V4: health UP, Swagger 200, API sản phẩm/combo đúng, `CREATE EXTENSION vector` chạy được. Đối chiếu
-  thay đổi của Boot 3.4/3.5 (graceful shutdown mặc định, `@MockBean` deprecated, validate `@ConfigurationProperties`
-  lồng nhau cần `@Valid`, chỉ còn bean `applicationTaskExecutor`…): code hiện có không bị ảnh hưởng.
-- **Còn lại:** 4 cảnh báo deprecation `Specification.where(...)` (catalog, combo) — vẫn chạy; chủ module đổi sang
-  `Specification.allOf(...)` khi tiện.
-
-### 2026-10-25 — D-28: Chatbot AI (FR-28) là service riêng dùng chung DB, gộp vào backend sau
-- **Bối cảnh:** FR-28 (Tier 3) được yêu cầu làm. Phần nghiệp vụ còn lại (giỏ, đơn, khuyến mãi) chưa xong; chatbot
-  cần làm và demo được độc lập mà không chặn/đụng code của thành viên khác.
-- **Quyết định:**
-  - App Spring Boot riêng `chatbot-service/` (cổng 8090, package `vn.campvivo.chatbot`, cùng quy ước code và format
-    lỗi với backend). Spring AI 1.1.x + OpenAI (chat + embedding `text-embedding-3-small`), pgvector.
-  - **Dùng chung DB `campvivo`**, không có DB bản sao: chỉ **đọc** `users`, `categories`, `products`, `images`,
-    `product_combos`, `combo_items`; chỉ ghi các bảng riêng tiền tố `chatbot_` (`database.md` 3.24, ngoài 22 bảng
-    báo cáo). Lịch sử Flyway riêng `flyway_schema_history_chatbot`.
-  - Dùng chung `JWT_SECRET`; filter của chatbot kiểm `is_active` + `token_version` trong `users` giống backend nên
-    đăng xuất ở backend là token mất hiệu lực ở chatbot. Chỉ **CUSTOMER** chat; tài liệu do **ADMIN** quản lý.
-  - LLM **không viết SQL**. LLM chỉ gọi tool có tham số định kiểu (tìm sản phẩm, xem combo, tư vấn chuyến đi, tìm
-    tài liệu); tool chạy query cố định. Giá/tồn kho trong câu trả lời luôn lấy từ DB.
-  - Tư vấn combo dùng **combo admin dựng trong DB**; mức phù hợp (số người, loại chuyến, mùa, món còn thiếu) được tính
-    **mỗi lần khách hỏi** từ thành phần + tên/mô tả combo, không lưu bảng phụ. Thiếu thì bổ sung sản phẩm lẻ trong
-    ngân sách còn lại; việc chọn món và cộng tiền làm bằng code Java, không để LLM tính.
-  - Hội thoại bot lưu ở `chatbot_conversations`/`chatbot_messages`, tách khỏi `support_messages` (D-05 không đổi).
-- **Lý do:** dùng chung DB thì giá, tồn kho, combo mới luôn đúng ngay, không phải đồng bộ; service riêng thì nhóm
-  không phải chờ và chatbot không cần `OPENAI_API_KEY` để backend chạy.
-- **Lộ trình gộp:** chuyển package vào `backend/`, migration chatbot thành `V<n>__chatbot.sql`, bỏ filter JWT chép
-  lại, đọc catalog qua service public của `catalog`/`combo` (cần chủ module thêm hàm), dùng `PricingService` khi có.
-- **Phương án khác:** module trong backend ngay (phải chờ/đụng code chung); DB bản sao (giá/tồn kho lệch, phải đồng
-  bộ); text-to-SQL (rủi ro bảo mật, kết quả khó kiểm).
-
 ---
 
 ## Quyết định trước đó
@@ -329,6 +717,7 @@ không xoá, chỉ đánh dấu "Đã bị thay thế".
   thêm biến thể chỉ tốn effort mà không tăng điểm kỹ thuật tương xứng.
 
 ### 2025 — Không tích hợp API vận chuyển thật
+- **Đã bị thay thế bởi D-27 (2026-10-26): tích hợp GHN staging.**
 - **Quyết định:** Mô phỏng trạng thái vận đơn (nhân viên cập nhật thủ công
   CONFIRMED→SHIPPING→COMPLETED), không gọi API thật của đơn vị vận chuyển.
 - **Lý do:** Tích hợp bên thứ ba rủi ro thời gian cao (cần đăng ký doanh nghiệp, chờ duyệt),

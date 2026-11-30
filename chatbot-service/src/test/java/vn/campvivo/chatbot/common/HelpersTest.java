@@ -40,10 +40,12 @@ class HelpersTest {
     @Test
     void cardsPreferRecommendedThenMentionedSearchResults() {
         ToolSession s = new ToolSession(5);
-        ChatCard tent = new ChatCard("PRODUCT", 1, "leu", "Lều 1 người Coleman Instant up Dome S", 3_999_000, null, 3,
-                null, null);
-        ChatCard bag = new ChatCard("PRODUCT", 2, "tui", "Túi ngủ nỉ Northpeak", 500_000, null, 3, null, null);
-        ChatCard combo = new ChatCard("COMBO", 9, "combo", "Combo cắm trại", 5_490_000, null, 1, 1, "Combo đã gồm lều");
+        ChatCard tent = new ChatCard("PRODUCT", 1, "leu", "Lều 1 người Coleman Instant up Dome S", 3_999_000, null, null,
+                3, null, null);
+        ChatCard bag = new ChatCard("PRODUCT", 2, "tui", "Túi ngủ nỉ Northpeak", 500_000, null, null, 3, null,
+                null);
+        ChatCard combo = new ChatCard("COMBO", 9, "combo", "Combo cắm trại", 5_490_000, null, null, 1, 1,
+                "Combo đã gồm lều");
         s.found(tent);
         s.found(bag);
         s.recommend(combo);

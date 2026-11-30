@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Hội thoại của khách (api.md 4.12). Hội thoại không phải của mình → 404 NOT_FOUND (không tiết lộ).
+ * Hội thoại của khách (api.md 4.13). Hội thoại không phải của mình → 404 NOT_FOUND (không tiết lộ).
  */
 @Service
 public class ConversationService {

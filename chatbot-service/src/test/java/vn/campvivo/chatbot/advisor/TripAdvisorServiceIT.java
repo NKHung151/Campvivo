@@ -14,13 +14,17 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * CB-17/CB-18: tư vấn chuyến đi trên combo + sản phẩm thật của seed V3/V4 (combo đánh giá lúc hỏi, không lưu trước).
- * Seed chỉ có lều 1 người (Coleman còn hàng, Naturehike hết) nên nhóm đông phải mua thêm nhiều lều 1 người.
+ * CB-17/CB-18: tư vấn chuyến đi trên combo + sản phẩm thật của seed backend (V3/V4, cây danh mục 2 cấp V11 — D-38;
+ * combo đánh giá lúc hỏi, không lưu trước). Seed chỉ có lều 1 người (Coleman còn hàng, Naturehike hết) nên nhóm đông
+ * phải mua thêm nhiều lều 1 người.
  */
 class TripAdvisorServiceIT extends IntegrationTest {
 
     @Autowired
     TripAdvisorService advisor;
+
+    @Autowired
+    TripTemplateCheck templateCheck;
 
     private TripAdvice advise(int people, long budget, TripType type, boolean winter, List<String> owned) {
         TripAdvice advice = advisor.advise(new TripNeed(people, budget, type, 1, winter, owned));
@@ -102,8 +106,27 @@ class TripAdvisorServiceIT extends IntegrationTest {
     void dayHikeMatchesTrekkingCombo() {
         TripPlan best = advise(1, 2_000_000, TripType.TREKKING_DAY, false, List.of()).plans().get(0);
         assertThat(best.combo().slug()).isEqualTo("combo-leo-nui-trong-ngay");
-        assertThat(best.comboCovers()).contains("Balo", "Gậy leo núi");
+        assertThat(best.comboCovers()).contains("Balo", "Gậy leo núi", "Áo mưa / che mưa balo");
         assertThat(best.coversRequired()).isTrue();
+    }
+
+    @Test
+    void raincoverInBackpackCategoryIsNotCountedAsBackpack() {
+        // Combo leo núi có 1 balo + 1 "Áo mưa balo" (seed xếp vào danh mục Balo): 2 người vẫn thiếu đúng 1 balo
+        TripAdvice advice = advise(2, 10_000_000, TripType.TREKKING_DAY, false, List.of());
+        TripPlan withCombo = advice.plans().stream()
+                .filter(p -> p.combo() != null && p.combo().slug().equals("combo-leo-nui-trong-ngay"))
+                .findFirst().orElseThrow();
+        PlanLine backpacks = withCombo.lines().stream().filter(l -> l.slotKey().equals("backpack"))
+                .findFirst().orElseThrow();
+        assertThat(backpacks.quantity()).isEqualTo(1);
+        assertThat(advice.plans()).flatMap(TripPlan::lines).filteredOn(l -> l.slotKey().equals("backpack"))
+                .allSatisfy(l -> assertThat(l.product().name()).doesNotContainIgnoringCase("áo mưa"));
+    }
+
+    @Test
+    void everyTemplateSlugExistsInTheCategoryTree() {
+        assertThat(templateCheck.unknownSlugs()).isEmpty();
     }
 
     @Test
@@ -119,7 +142,8 @@ class TripAdvisorServiceIT extends IntegrationTest {
         assertThat(advice.plans()).noneMatch(p -> p.combo() != null
                 && p.combo().slug().equals("combo-ngu-am-mua-dong"));   // seed: 0 bộ
         assertThat(advice.plans().get(0).lines()).filteredOn(l -> l.slotKey().equals("sleeping-bag"))
-                .allSatisfy(l -> assertThat(l.product().categorySlug()).contains("mua-dong"));
+                .isNotEmpty()
+                .allSatisfy(l -> assertThat(l.product().name()).containsIgnoringCase("mùa đông"));
     }
 
     @Test

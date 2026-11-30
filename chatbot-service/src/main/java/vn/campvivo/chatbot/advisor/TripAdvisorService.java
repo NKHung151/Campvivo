@@ -26,7 +26,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Tư vấn chuyến đi (FR-28, D-28): ưu tiên combo admin dựng trong DB, thiếu thì bổ sung sản phẩm lẻ trong ngân sách
+ * Tư vấn chuyến đi (FR-28, D-49): ưu tiên combo admin dựng trong DB, thiếu thì bổ sung sản phẩm lẻ trong ngân sách
  * còn lại. Chọn món và cộng tiền hoàn toàn bằng code (LLM chỉ trích nhu cầu và diễn giải kết quả).
  * <ol>
  *   <li>Mẫu nhu cầu của loại chuyến → số đơn vị cần cho từng slot (bỏ slot khách đã có).</li>
@@ -127,7 +127,8 @@ public class TripAdvisorService {
         }
         List<ProductDetail> products = catalog.searchProducts(new ProductFilter(null, null, slot.paths(),
                 slot.excludePaths(), null, null, null, true, ProductSort.PRICE_ASC, CANDIDATES_PER_SLOT));
-        return products.stream().filter(p -> slot.acceptsName(p.card().name()))
+        return products.stream()
+                .filter(p -> slot.matches(p.card().categoryPath(), p.card().name()) && slot.acceptsName(p.card().name()))
                 .map(p -> new Option(p, slot.slot().mode() == QuantityMode.CAPACITY
                 ? CapacityParser.capacity(p.card().name(), p.specs()).orElse(ComboFitAnalyzer.DEFAULT_TENT_CAPACITY)
                 : 1)).toList();
@@ -265,9 +266,9 @@ public class TripAdvisorService {
         /** Các cách mua đủ `units` cho slot, rẻ nhất trước. Đi mùa đông: chỉ lấy đồ mùa đông nếu có. */
         List<Choice> choices(ResolvedSlot s, int units) {
             List<Option> all = options.getOrDefault(s.key(), List.of());
-            if (winter && !s.winterPaths().isEmpty()) {
+            if (winter && s.hasWinterKeywords()) {
                 List<Option> winterOnly = all.stream()
-                        .filter(o -> s.isWinter(o.product().card().categoryPath())).toList();
+                        .filter(o -> s.isWinter(o.product().card().name())).toList();
                 if (!winterOnly.isEmpty()) {
                     all = winterOnly;
                 }

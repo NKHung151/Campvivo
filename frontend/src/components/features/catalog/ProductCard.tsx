@@ -48,7 +48,7 @@ export function HomeCard({ p }: { p: Card }) {
       </div>{" "}
       <div className="brand">{p.brand}</div> <h3 className="title">{p.name}</h3>{" "}
       <div className="core">
-        <div className="stars" style={{ width: `${p.rating ?? 100}%` }} />
+        <div className="stars" style={{ width: `${p.rating ?? 0}%` }} />
       </div>
       <Price p={p} />
     </Link>
@@ -58,7 +58,7 @@ export function HomeCard({ p }: { p: Card }) {
 /** Search results card (`.cvPromotion .groupItems .item`): like HomeCard. */
 export function SearchCard({ p }: { p: Card }) {
   return (
-    <Link className="item" title={p.name} href={productHref(p.slug)} prefetch={false}>
+    <Link className="item" title={p.name} href={p.href ?? productHref(p.slug)} prefetch={false}>
       <div className="wImage">
         <span className="khungAnhCrop0">
           <img loading="lazy" alt={p.name} width={350} src={p.img} />
@@ -68,7 +68,7 @@ export function SearchCard({ p }: { p: Card }) {
       <div className="brand">{p.brand}</div>
       <h3 className="title">{p.name}</h3>
       <div className="core">
-        <div className="stars" style={{ width: `${p.rating ?? 100}%` }} />
+        <div className="stars" style={{ width: `${p.rating ?? 0}%` }} />
       </div>
       <Price p={p} />
     </Link>
@@ -140,7 +140,7 @@ export function GridCard({
         {p.brand && <div className="brand">{p.brand}</div>}
         <h3 className="title">{p.name}</h3>
         <div className="core">
-          <div className="stars" style={{ width: `${p.rating ?? 100}%` }} />
+          <div className="stars" style={{ width: `${p.rating ?? 0}%` }} />
         </div>
         <Price p={p} />
       </Link>

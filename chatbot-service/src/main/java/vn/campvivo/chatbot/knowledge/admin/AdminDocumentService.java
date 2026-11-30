@@ -33,7 +33,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Quản lý tài liệu cho bot (FR-28, api.md 4.12). Lưu xong mới giao cho {@link IngestionService} xử lý nền.
+ * Quản lý tài liệu cho bot (FR-28, api.md 4.13). Lưu xong mới giao cho {@link IngestionService} xử lý nền.
  */
 @Service
 public class AdminDocumentService {

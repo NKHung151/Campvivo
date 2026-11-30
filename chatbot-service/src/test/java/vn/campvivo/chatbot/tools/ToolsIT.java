@@ -32,7 +32,7 @@ class ToolsIT extends IntegrationTest {
     @Test
     void searchProductsFiltersByPriceAndCollectsCards() {
         ToolSession session = new ToolSession(5);
-        Object result = catalogTools.searchProducts("lều", "leu-trai", null, null, 5_000_000L, "PRICE_ASC", false, 8,
+        Object result = catalogTools.searchProducts("lều", "leu", null, null, 5_000_000L, "PRICE_ASC", false, 8,
                 context(session));
 
         assertThat(result).isInstanceOf(SearchResult.class);
@@ -65,10 +65,11 @@ class ToolsIT extends IntegrationTest {
         ToolSession session = new ToolSession(5);
         @SuppressWarnings("unchecked")
         List<CategoryView> roots = (List<CategoryView>) catalogTools.listCategories(null, context(session));
-        assertThat(roots).extracting(CategoryView::slug).contains("do-cam-trai", "do-leo-nui");
+        assertThat(roots).extracting(CategoryView::slug).contains("leu-cho-ngu", "balo-tui");
         @SuppressWarnings("unchecked")
-        List<CategoryView> children = (List<CategoryView>) catalogTools.listCategories("do-cam-trai", context(session));
-        assertThat(children).extracting(CategoryView::slug).contains("leu-phu-kien-leu", "tui-ngu");
+        List<CategoryView> children = (List<CategoryView>) catalogTools.listCategories("leu-cho-ngu", context(session));
+        assertThat(children).extracting(CategoryView::slug).contains("leu", "tui-ngu");
+        assertThat(children).allSatisfy(c -> assertThat(c.hasChildren()).isFalse());   // tối đa 2 cấp (D-38)
     }
 
     @Test

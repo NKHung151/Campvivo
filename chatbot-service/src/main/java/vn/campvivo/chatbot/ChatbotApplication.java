@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import java.util.TimeZone;
 
 /**
- * Chatbot AI Campvivo (FR-28) — service riêng dùng chung DB với backend (docs/99-ghi-chu/decisions.md D-28).
+ * Chatbot AI Campvivo (FR-28) — service riêng dùng chung DB với backend (docs/99-ghi-chu/decisions.md D-49).
  * Không dùng user/mật khẩu mặc định của Spring Security: chỉ xác thực bằng JWT của backend.
  */
 @SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)

@@ -4,8 +4,15 @@ import type { ComboDetail } from "@/types/api/catalog";
 import { productHref, vnd } from "@/lib/format";
 import { Breadcrumb } from "@/components/features/layout/Breadcrumb";
 import { ProductGallery } from "@/components/features/product/ProductGallery";
+import { ComboBuyBox } from "@/components/features/combo/ComboBuyBox";
+import { FavoriteButton } from "@/components/features/favorite/FavoriteButton";
+import { ReviewSection } from "@/components/features/review/ReviewSection";
+import { StarRatingDisplay } from "@/components/features/review/Stars";
 
-/** Trang chi tiết combo (FR-07) — chỉ xem: ảnh, giá so với mua lẻ, tình trạng, các món trong combo, mô tả. */
+/**
+ * Trang chi tiết combo (FR-07, FR-09, FR-18, FR-20): ảnh, điểm đánh giá, giá so với mua lẻ, tình trạng, mua/thêm giỏ,
+ * yêu thích, các món trong combo, mô tả, khối đánh giá.
+ */
 export function ComboPage({ c }: { c: ComboDetail }) {
   const saving = c.itemsTotal - c.price;
   const images = (c.images.length ? c.images : c.primaryImageUrl ? [{ url: c.primaryImageUrl, isPrimary: true }] : [])
@@ -29,6 +36,10 @@ export function ComboPage({ c }: { c: ComboDetail }) {
             <div className="khoi1">
               <div className="brand">Combo {c.items.length} món</div>
               <h1 className="tensp">{c.name}</h1>
+              <div className="cv-combo-rating">
+                <StarRatingDisplay value={c.reviewCount ? c.averageRating : null} />
+                <a href="#combo-reviews">{c.reviewCount ? `Xem ${c.reviewCount} đánh giá` : "Chưa có đánh giá"}</a>
+              </div>
               <div className="pro-price">
                 <div className="price">
                   Giá combo: <b>{vnd(c.price)}</b>
@@ -44,6 +55,9 @@ export function ComboPage({ c }: { c: ComboDetail }) {
                 {c.availableQuantity > 0 ? `Còn ${c.availableQuantity} bộ` : "Tạm hết hàng"}
               </div>
             </div>
+            <ComboBuyBox comboId={c.id} available={c.availableQuantity} />
+            <div className="cb h15" />
+            <FavoriteButton item={{ type: "COMBO", id: c.id }} />
             <div className="cv-combo-items">
               <div className="cv-combo-items-title">
                 Combo gồm {pieces} sản phẩm
@@ -55,6 +69,7 @@ export function ComboPage({ c }: { c: ComboDetail }) {
                   </span>
                   <span className="cv-combo-info">
                     <span className="cv-combo-name">{i.product.name}</span>
+                    {i.variantTitle && <span className="cv-combo-price">Phân loại: {i.variantTitle}</span>}
                     <span className="cv-combo-price">{vnd(i.product.price)} / cái</span>
                   </span>
                   <span className="cv-combo-qty">×{i.quantity}</span>
@@ -69,6 +84,9 @@ export function ComboPage({ c }: { c: ComboDetail }) {
             <div className="contentview" dangerouslySetInnerHTML={{ __html: c.description }} />
           </div>
         )}
+        <div id="combo-reviews" className="cv-combo-desc">
+          <ReviewSection itemType="COMBO" itemId={c.id} />
+        </div>
       </div>
     </div>
   );

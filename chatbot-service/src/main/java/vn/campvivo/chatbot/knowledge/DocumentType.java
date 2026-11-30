@@ -5,7 +5,7 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Loại tài liệu nhận được (api.md 4.12). Xác định theo đuôi file và kiểm chữ ký đầu file cho PDF/DOCX
+ * Loại tài liệu nhận được (api.md 4.13). Xác định theo đuôi file và kiểm chữ ký đầu file cho PDF/DOCX
  * để không nhận file đổi đuôi.
  */
 public enum DocumentType {

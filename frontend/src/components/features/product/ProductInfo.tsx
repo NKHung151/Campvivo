@@ -7,19 +7,19 @@ import { useEffect, useState } from "react";
 import type { ProductFull, PdpStatic } from "@/types/product";
 import { vnd } from "@/lib/format";
 import { useShop } from "@/components/features/shop/ShopProvider";
+import { FavoriteButton } from "@/components/features/favorite/FavoriteButton";
+import { fmtRating } from "@/components/features/review/Stars";
 
+/** Thời gian còn lại tới hết chiến dịch: [ngày, giờ, phút, giây]; đã hết → toàn 0 (tải lại trang sẽ thấy giá gốc). */
 function useCountdown(iso: string | null) {
-  const [left, setLeft] = useState<[string, string, string] | null>(null);
+  const [left, setLeft] = useState<[number, string, string, string] | null>(null);
   useEffect(() => {
     if (!iso) return;
     const end = new Date(iso).getTime();
     const tick = () => {
-      // Sale end dates in the snapshot may already be past; roll forward by days so the timer keeps running.
-      let ms = end - Date.now();
-      while (ms < 0) ms += 86_400_000;
-      const s = Math.floor(ms / 1000);
+      const s = Math.max(0, Math.floor((end - Date.now()) / 1000));
       const pad = (n: number) => String(n).padStart(2, "0");
-      setLeft([pad(Math.floor(s / 3600) % 24), pad(Math.floor((s % 3600) / 60)), pad(s % 60)]);
+      setLeft([Math.floor(s / 86_400), pad(Math.floor(s / 3600) % 24), pad(Math.floor((s % 3600) / 60)), pad(s % 60)]);
     };
     tick();
     const t = setInterval(tick, 1000);
@@ -29,49 +29,53 @@ function useCountdown(iso: string | null) {
 }
 
 export function ProductInfo({ p, st }: { p: ProductFull; st: PdpStatic }) {
-  const { addToCart, wishlist, toggleWishlist, notify, markViewed } = useShop();
+  const { addToCart, notify, markViewed } = useShop();
   const router = useRouter();
-  const firstAvail = p.variants.findIndex((v) => v.inv > 0);
-  const showVariants = Boolean(p.variantLabel) && p.variants.length > 0;
-  const [variant, setVariant] = useState<number>(p.variants.length === 1 ? 0 : -1);
+  // Biến thể (D-37): chọn lần lượt từng tuỳ chọn (vd. Màu sắc rồi Size); tuỳ chọn chỉ 1 giá trị thì chọn sẵn
+  const hasOptions = p.options.length > 0;
+  const [picked, setPicked] = useState<(string | null)[]>(() => p.options.map((o) => (o.values.length === 1 ? o.values[0] : null)));
   const [qty, setQty] = useState(1);
   const [warn, setWarn] = useState(false);
   const [popup, setPopup] = useState<"voucher" | "policy" | null>(null);
   const left = useCountdown(p.saleEnds);
-  // Sản phẩm từ DB không có phân loại (D-24): hết hàng khi tồn kho khả dụng = 0
-  const allSoldOut = p.variants.length > 0 ? firstAvail === -1 : p.maxQty === 0;
-  const fav = wishlist.includes(p.slug);
-  const max = p.variants[variant]?.inv || p.maxQty || 1000;
+  /** Biến thể khớp với các giá trị đã chọn ở những tuỳ chọn khác (bỏ qua tuỳ chọn `skip`). */
+  const matchesOthers = (v: ProductFull["variants"][number], skip: number) =>
+    v.values.every((x, j) => j === skip || !picked[j] || x === picked[j]);
+  /** Giá trị có tổ hợp nào đang bán / còn hàng với các lựa chọn hiện tại không. */
+  const exists = (i: number, value: string) => p.variants.some((v) => v.values[i] === value && matchesOthers(v, i));
+  const inStock = (i: number, value: string) => p.variants.some((v) => v.values[i] === value && v.inv > 0 && matchesOthers(v, i));
+  const chosen = hasOptions && picked.every(Boolean) ? (p.variants.find((v) => v.values.every((x, i) => x === picked[i])) ?? null) : null;
+  const missing = p.options.filter((_, i) => !picked[i]).map((o) => o.name.toLowerCase());
+  const allSoldOut = hasOptions ? !p.variants.some((v) => v.inv > 0) : p.maxQty === 0;
+  const max = Math.max(1, chosen ? chosen.inv : p.maxQty || 1000);
+  const pick = (i: number, value: string) => {
+    setPicked((prev) => prev.map((x, j) => (j === i ? (x === value ? null : value) : x)));
+    setWarn(false);
+    setQty(1);
+  };
 
   useEffect(() => {
     markViewed(p.slug);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.slug]);
 
-  const add = (go: boolean) => {
-    if (p.variants.length > 1 && variant < 0) {
+  const [adding, setAdding] = useState(false);
+  const add = async (go: boolean) => {
+    if (hasOptions && !chosen) {
       setWarn(true);
       return false;
     }
-    if (!p.price) return false;
-    if (p.variants[variant] && p.variants[variant].inv <= 0) {
-      notify(`${p.variantLabel ?? "Sản phẩm"} này đã hết hàng`);
+    if (!p.price || adding) return false;
+    if (chosen && chosen.inv <= 0) {
+      notify(`${chosen.values.join(" / ")} đã hết hàng`);
       return false;
     }
-    addToCart(
-      {
-        slug: p.slug,
-        name: p.name,
-        img: p.images[0]?.thumb ?? "",
-        sku: p.sku,
-        variant: showVariants ? (p.variants[variant]?.name ?? null) : null,
-        options: showVariants ? p.variants.map((v) => v.name) : [],
-        variantLabel: p.variantLabel,
-        stock: p.variants[variant]?.inv ?? p.maxQty,
-        price: p.price,
-      },
-      qty,
-    );
+    // Giỏ hàng ở server (FR-09) lưu biến thể đã chọn (D-40); sản phẩm không có tuỳ chọn → server dùng biến thể duy nhất.
+    // Lỗi hết hàng/ngừng bán/chưa đăng nhập đã được ShopProvider báo
+    setAdding(true);
+    const ok = await addToCart({ productId: p.id, variantId: chosen?.id }, qty);
+    setAdding(false);
+    if (!ok) return false;
     if (go) router.push("/cart");
     else notify("Đã thêm sản phẩm vào giỏ hàng");
     return true;
@@ -140,12 +144,12 @@ export function ProductInfo({ p, st }: { p: ProductFull; st: PdpStatic }) {
         <h1 className="tensp">{p.name}</h1>
         <div className="flbox">
           <div className="khungSoSao">
-            <div className="core">
-              <div className="stars" style={{ width: `${p.rating || 100}%` }} />
+            <div className="core" role="img" aria-label={p.reviewCount ? `${fmtRating(p.rating / 20)} trên 5 sao` : "Chưa có đánh giá"}>
+              <div className="stars" style={{ width: `${p.reviewCount ? p.rating : 0}%` }} />
             </div>
             <a href="#tabcontent4">
               <span className="splt" />
-              Xem {p.reviewCount} đánh giá
+              {p.reviewCount ? `Xem ${p.reviewCount} đánh giá` : "Chưa có đánh giá"}
             </a>
             {p.sold && (
               <>
@@ -168,6 +172,11 @@ export function ProductInfo({ p, st }: { p: ProductFull; st: PdpStatic }) {
               <div className="promotion-price-left">
                 <div className="promotion-desc">
                   Bạn đã tiết kiệm được <b>{p.savePct}</b>
+                  {p.campaign && (
+                    <Link className="ctkm-campaign-tag" href={`/promotions/${p.campaign.slug}`} prefetch={false}>
+                      {p.campaign.name}
+                    </Link>
+                  )}
                 </div>
                 <div className="promotion-detail">
                   <div className="promotion-desc">
@@ -179,16 +188,24 @@ export function ProductInfo({ p, st }: { p: ProductFull; st: PdpStatic }) {
               <div className="promotion-price-right">
                 <div className="promotion-desc">Kết thúc sau</div>
                 <div className="promotion-countdown">
+                  {left && left[0] > 0 && (
+                    <>
+                      <div className="block">
+                        <span className="remain-days">{left[0]}</span>ngày
+                      </div>
+                      :
+                    </>
+                  )}
                   <div className="block">
-                    <span className="remain-hours">{left?.[0]}</span>giờ
+                    <span className="remain-hours">{left?.[1]}</span>giờ
                   </div>
                   :
                   <div className="block">
-                    <span className="remain-minutes">{left?.[1]}</span>phút
+                    <span className="remain-minutes">{left?.[2]}</span>phút
                   </div>
                   :
                   <div className="block">
-                    <span className="remain-seconds">{left?.[2]}</span>giây
+                    <span className="remain-seconds">{left?.[3]}</span>giây
                   </div>
                 </div>
               </div>
@@ -230,28 +247,32 @@ export function ProductInfo({ p, st }: { p: ProductFull; st: PdpStatic }) {
       </div>
       <div className="wrap-product-option">
         <form id="DatHang" className="bgtool" style={{ position: "relative", zIndex: 1 }} onSubmit={(e) => e.preventDefault()}>
-          {showVariants && (
-            <div className={`variants${warn ? " warning" : ""}`}>
-              <label>{p.variantLabel || "Phân loại"}:</label>
+          {p.options.map((o, i) => (
+            <div key={o.name} className={`variants${warn && !picked[i] ? " warning" : ""}`}>
+              <label>
+                {o.name}: {picked[i] && <b>{picked[i]}</b>}
+              </label>
               <div className="list">
-                {p.variants.map((v, i) => (
-                  <button
-                    type="button"
-                    key={v.name + i}
-                    className={`${variant === i ? "active" : ""}${v.inv <= 0 ? " soldout" : ""}`}
-                    onClick={() => {
-                      setVariant(i);
-                      setWarn(false);
-                      setQty(1);
-                    }}
-                  >
-                    {v.name}
-                  </button>
-                ))}
+                {o.values.map((value) => {
+                  const ok = exists(i, value);
+                  return (
+                    <button
+                      type="button"
+                      key={value}
+                      // Hết hàng: gạch chéo; không có tổ hợp với lựa chọn hiện tại: khoá hẳn
+                      className={`${picked[i] === value ? "active" : ""}${ok && !inStock(i, value) ? " soldout" : ""}${ok ? "" : " soldout cv-unavail"}`}
+                      aria-pressed={picked[i] === value}
+                      onClick={() => pick(i, value)}
+                    >
+                      {value}
+                    </button>
+                  );
+                })}
               </div>
             </div>
-          )}
-          <div className={`wrn${warn ? " show" : ""}`}>{warn ? `Vui lòng chọn ${(p.variantLabel || "phân loại").toLowerCase()}` : ""}</div>
+          ))}
+          {chosen && <div className="cv-var-note">{chosen.inv > 0 ? `Còn ${chosen.inv} sản phẩm` : "Hết hàng — chọn màu / size khác"}</div>}
+          <div className={`wrn${warn ? " show" : ""}`}>{warn ? `Vui lòng chọn ${missing.join(", ")}` : ""}</div>
           <div>
             <div className="propertyname">Số lượng:</div>
             <div className="bgtextbox">
@@ -286,27 +307,17 @@ export function ProductInfo({ p, st }: { p: ProductFull; st: PdpStatic }) {
               </button>
             ) : (
               <>
-                <button type="button" className="btBuy1 gg_add_to_cart" onClick={() => add(true)}>
+                <button type="button" className="btBuy1 gg_add_to_cart" disabled={adding} onClick={() => void add(true)}>
                   Mua ngay
                 </button>
-                <button type="button" className="btBuy2 gg_add_to_cart" onClick={() => add(false)}>
+                <button type="button" className="btBuy2 gg_add_to_cart" disabled={adding} onClick={() => void add(false)}>
                   Thêm vào giỏ
                 </button>
               </>
             )}
           </div>
           <div className="cb h15" />
-          <a
-            className="addtofav"
-            href="#"
-            onClick={(e) => {
-              e.preventDefault();
-              toggleWishlist(p.slug);
-              notify(fav ? "Đã bỏ khỏi danh sách yêu thích" : "Đã thêm vào danh sách yêu thích");
-            }}
-          >
-            {fav ? "Đã thêm vào Danh sách yêu thích" : "Thêm vào Danh sách yêu thích"}
-          </a>
+          <FavoriteButton item={{ type: "PRODUCT", id: p.id }} />
           <div className="box-check-store">
             <Link href="/pages/he-thong-cua-hang" className="check-store">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">

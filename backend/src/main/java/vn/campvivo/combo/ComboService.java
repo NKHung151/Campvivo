@@ -19,6 +19,7 @@ import vn.campvivo.common.exception.ErrorCode;
 import vn.campvivo.common.util.SlugUtil;
 
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -69,6 +70,29 @@ public class ComboService {
         return PageResponse.of(result.map(c -> ComboSummary.from(c, primary.get(c.getId()))));
     }
 
+    /** Ảnh đại diện của nhiều combo (D-26) — giỏ hàng, đơn hàng dùng. */
+    @Transactional(readOnly = true)
+    public Map<Long, String> coverImageUrls(Collection<Long> comboIds) {
+        return comboRepository.findCoverImageUrls(comboIds);
+    }
+
+    /** Combo ĐANG BÁN theo id (yêu thích); id không tồn tại / đang tắt bị bỏ. */
+    @Transactional(readOnly = true)
+    public Map<Long, ComboSummary> activeSummaries(Collection<Long> comboIds) {
+        if (comboIds.isEmpty()) {
+            return Map.of();
+        }
+        List<ProductCombo> combos = comboRepository.findAllById(comboIds).stream().filter(ProductCombo::isActive).toList();
+        Map<Long, String> covers = comboRepository.findCoverImageUrls(combos.stream().map(ProductCombo::getId).toList());
+        return combos.stream().collect(Collectors.toMap(ProductCombo::getId, c -> ComboSummary.from(c, covers.get(c.getId()))));
+    }
+
+    /** Combo tồn tại và đang bán. */
+    @Transactional(readOnly = true)
+    public boolean isActive(Long comboId) {
+        return comboRepository.findById(comboId).map(ProductCombo::isActive).orElse(false);
+    }
+
     @Transactional(readOnly = true)
     public ComboDetailResponse getBySlug(String slug) {
         ProductCombo combo = comboRepository.findBySlugAndActiveTrue(slug)
@@ -79,7 +103,8 @@ public class ComboService {
                         .collect(Collectors.toMap(i -> i.getProduct().getId(), ProductImage::getImageUrl, (a, b) -> a));
         List<ComboDetailResponse.Item> items = combo.getItems().stream().map(i -> {
             Product p = i.getProduct();
-            return new ComboDetailResponse.Item(ItemSummary.from(p, images.get(p.getId())), i.getQuantity());
+            return new ComboDetailResponse.Item(ItemSummary.from(p, images.get(p.getId())), i.getVariant().getTitle(),
+                    i.getQuantity());
         }).toList();
         return ComboDetailResponse.from(combo, items);
     }

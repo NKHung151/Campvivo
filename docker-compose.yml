@@ -1,7 +1,7 @@
 version: "3.9"
 services:
   postgres:
-    # PostgreSQL 16 có sẵn extension pgvector (chatbot, D-27); cùng bản 16 nên volume cũ dùng tiếp được
+    # PostgreSQL 16 có sẵn extension pgvector (chatbot, D-48); cùng bản 16 nên volume cũ dùng tiếp được
     image: pgvector/pgvector:pg16
     container_name: campvivo-postgres
     restart: unless-stopped
@@ -13,6 +13,15 @@ services:
       - "5432:5432"
     volumes:
       - campvivo_pgdata:/var/lib/postgresql/data
+
+  # Hộp thư giả cho dev: backend gửi OTP/email tới localhost:1025, xem thư ở http://localhost:8025 (không gửi ra ngoài).
+  mailpit:
+    image: axllent/mailpit:v1.31
+    container_name: campvivo-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
 
 volumes:
   campvivo_pgdata:

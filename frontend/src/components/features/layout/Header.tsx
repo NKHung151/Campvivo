@@ -1,24 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { MenuItem } from "@/types/shop";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { useShop } from "@/components/features/shop/ShopProvider";
 import { useAuth } from "@/components/features/auth/AuthProvider";
 import { landingFor } from "@/lib/auth/redirect";
-import { CartIcon, PinIcon, SearchIcon, UserIcon } from "@/components/ui/icons";
+import { CartIcon, PinIcon, UserIcon } from "@/components/ui/icons";
+import { SearchBox } from "@/components/features/layout/SearchBox";
+import { NotificationBell } from "@/components/features/notification/NotificationBell";
 
 export function Header({ menu, initialQuery = "" }: { menu: MenuItem[]; initialQuery?: string }) {
-  const { cart, user, ready, openLogin } = useShop();
+  const { cartCount, user, ready, openLogin } = useShop();
   const auth = useAuth();
   // Nhân viên / quản trị viên không dùng khu vực tài khoản khách hàng: liên kết dẫn tới trang quản trị.
   const isStaff = auth.user?.role === "ADMIN" || auth.user?.role === "EMPLOYEE";
-  const router = useRouter();
-  const [q, setQ] = useState(initialQuery);
   const [popOpen, setPopOpen] = useState(false);
-  const count = cart.reduce((n, c) => n + c.qty, 0);
+  const count = cartCount;
 
   // campvivo.vn opens the "ĐĂNG NHẬP để có trải nghiệm tốt nhất" popover on each visit until dismissed.
   useEffect(() => {
@@ -39,13 +38,6 @@ export function Header({ menu, initialQuery = "" }: { menu: MenuItem[]; initialQ
     }
   };
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const key = q.trim();
-    if (!key) return;
-    router.push(`/search?q=${encodeURIComponent(key)}`);
-  };
-
   return (
     <header>
       <section className="masthead">
@@ -53,20 +45,7 @@ export function Header({ menu, initialQuery = "" }: { menu: MenuItem[]; initialQ
           <Link className="logo" href="/">
             <span className="cv-logo">Campvivo</span>
           </Link>
-          <form id="searchBox" className="searchBox" onSubmit={submit}>
-            <input
-              type="text"
-              id="s"
-              name="key"
-              placeholder="Bạn chuẩn bị đi đâu?"
-              autoComplete="off"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <button type="submit" title="search">
-              <SearchIcon />
-            </button>
-          </form>
+          <SearchBox initialQuery={initialQuery} />
           <div className="actions">
             <Link className="action" href="/pages/he-thong-cua-hang">
               <PinIcon /> Campvivo Stores
@@ -123,6 +102,8 @@ export function Header({ menu, initialQuery = "" }: { menu: MenuItem[]; initialQ
                 </div>
               </div>
             </div>
+            {/* Chỉ hiện với khách đã đăng nhập (StoreNotifications bật Provider) */}
+            <NotificationBell allHref="/account/notifications" className="action" />
             <Link className="action" href="/cart">
               <CartIcon /> Giỏ hàng (<span className="CountItemsInCart">{count}</span>)
             </Link>
@@ -138,7 +119,14 @@ export function Header({ menu, initialQuery = "" }: { menu: MenuItem[]; initialQ
               </SmartLink>
               {m.groups.length > 0 && (
                 <div className="submenumain">
-                  <div className="leftmenu">
+                  <div
+                    className={
+                      // Menu danh mục (D-38): không banner phải, sản phẩm bán chạy kèm ảnh → lưới 4 cột chiếm hết chiều ngang
+                      m.groups.some((g) => g.links.some((l) => l.img))
+                        ? `leftmenu leftmenu-grid${m.rightHtml ? "" : " leftmenu-full"}`
+                        : "leftmenu"
+                    }
+                  >
                     {m.groups.map((g) => (
                       <div className="cate" key={g.href + g.name}>
                         {g.img && (
@@ -153,11 +141,19 @@ export function Header({ menu, initialQuery = "" }: { menu: MenuItem[]; initialQ
                           </SmartLink>
                           {(g.links.length > 0 || g.more.length > 0) && (
                             <div className="head">
-                              {g.links.map((l) => (
-                                <SmartLink key={l.href + l.name} className="subcate2" title={l.name} href={l.href}>
-                                  {l.name}
-                                </SmartLink>
-                              ))}
+                              {g.links.map((l) =>
+                                l.img ? (
+                                  <SmartLink key={l.href + l.name} className="subcate2 withPic" title={l.name} href={l.href}>
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img loading="lazy" alt="" width={44} height={44} src={l.img} />
+                                    <span>{l.name}</span>
+                                  </SmartLink>
+                                ) : (
+                                  <SmartLink key={l.href + l.name} className="subcate2" title={l.name} href={l.href}>
+                                    {l.name}
+                                  </SmartLink>
+                                ),
+                              )}
                               {g.more.length > 0 && (
                                 <div className="more">
                                   <span className="subcate2 moreBt">More...</span>

@@ -8,7 +8,7 @@ import type {
   UpdateChatbotDocumentRequest,
 } from "@/types/api/chatbot";
 
-/** API admin quản lý tài liệu cho chatbot — docs/02-ky-thuat/api.md mục 4.12. */
+/** API admin quản lý tài liệu cho chatbot — docs/02-ky-thuat/api.md mục 4.13. */
 
 const BASE = "/admin/chatbot/documents";
 

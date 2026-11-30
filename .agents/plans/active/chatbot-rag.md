@@ -71,7 +71,7 @@ như một module backend để sau gộp vào `backend/` (task CB-30).
 
 ### CB-02 — Nâng Spring Boot 3.3.0 → 3.5.16, springdoc 2.6.0 → 2.8.17
 - Làm: đổi 2 version trong `pom.xml`; thay 4 chỗ `Specification.where(...)` (deprecated) bằng
-  `Specification.allOf(...)`; ghi quyết định **D-27** (lý do: Spring AI 1.x cần Boot 3.5; danh sách thay đổi
+  `Specification.allOf(...)`; ghi quyết định **D-48** (lý do: Spring AI 1.x cần Boot 3.5; danh sách thay đổi
   3.4/3.5 đã đối chiếu, không ảnh hưởng); cập nhật bảng phiên bản.
 - File: `backend/pom.xml`, `backend/src/main/java/vn/campvivo/catalog/ProductService.java`,
   `.../catalog/admin/AdminProductService.java`, `.../combo/ComboService.java`, `.../combo/admin/AdminComboService.java`,
@@ -95,10 +95,10 @@ như một module backend để sau gộp vào `backend/` (task CB-30).
 
 ### CB-04 — Đặc tả chatbot trong docs
 - Làm:
-  - **D-28** (`decisions.md`): kiến trúc chatbot-service dùng chung DB, chỉ đọc bảng nghiệp vụ, bảng riêng
+  - **D-49** (`decisions.md`): kiến trúc chatbot-service dùng chung DB, chỉ đọc bảng nghiệp vụ, bảng riêng
     `chatbot_*`, Flyway riêng; lộ trình gộp; không text-to-SQL.
   - `database.md`: mục mới "3.24 Bảng chatbot" (DDL ở **Phụ lục A**), ghi rõ không thuộc 22 bảng báo cáo.
-  - `api.md`: mục **4.12 chatbot** (endpoint ở **Phụ lục B**), mã lỗi mới, kiểu TS, định dạng sự kiện SSE.
+  - `api.md`: mục **4.13 chatbot** (endpoint ở **Phụ lục B**), mã lỗi mới, kiểu TS, định dạng sự kiện SSE.
   - `pages.md`: route `/admin/chatbot/documents`, `/admin/chatbot/documents/[id]`; widget chat trên storefront.
   - `features.md`: FR-28 → "đang làm", luồng chính + ngoại lệ (chưa đăng nhập, hết lượt, không có tài liệu…).
   - `architecture.md` (sơ đồ có chatbot-service + OpenAI), `tech-stack.md` (Spring AI, biến môi trường
@@ -390,7 +390,7 @@ như một module backend để sau gộp vào `backend/` (task CB-30).
   lịch sử Flyway: baseline hoặc giữ bảng đã có); xoá `security/` và `common/` chép tạm, thêm luật vào
   `auth/SecurityConfig.java`; thay `JdbcCatalogReader` bằng adapter gọi service public của `catalog`/`combo` (cần
   Người 2 thêm hàm truy vấn) và `PricingService` khi có; frontend đổi `NEXT_PUBLIC_CHATBOT_API_URL` → `API_BASE_URL`;
-  xoá `chatbot-service/`, `chatbot-ci.yml`; cập nhật D-28, architecture.
+  xoá `chatbot-service/`, `chatbot-ci.yml`; cập nhật D-49, architecture.
 - Kiểm tra: toàn bộ test chatbot chạy trong backend; demo end-to-end lại.
 
 ---
@@ -467,7 +467,7 @@ CREATE TABLE chatbot_messages (
 CREATE INDEX idx_chatbot_messages_conversation ON chatbot_messages (conversation_id, created_at);
 ```
 
-## Phụ lục B — Endpoint dự kiến (chi tiết ghi ở `api.md` 4.12, CB-04)
+## Phụ lục B — Endpoint dự kiến (chi tiết ghi ở `api.md` 4.13, CB-04)
 
 | Method | Path | Quyền | Ghi chú |
 |---|---|---|---|
@@ -521,11 +521,14 @@ Mã lỗi mới: `DOCUMENT_NOT_FOUND` (404), `DOCUMENT_DUPLICATE` (409), `UNSUPP
 - [~] CB-28 docs + progress xong; Postman chưa làm (dùng Swagger :8090) · [ ] CB-29 PR (chưa commit/push theo yêu cầu)
 - [ ] CB-30 Gộp vào backend (sau)
 
+- **Tiếp nối (2026-11-29):** `.agents/plans/active/chatbot-v2.md` — merge `dev`, danh mục 2 cấp, giá sau chiến dịch
+  (bỏ mục "giá sau chiến dịch" khỏi Ngoài phạm vi), đổi D-27/D-28 → D-48/D-49, api 4.12 → 4.13.
+
 ## Nhật ký thực hiện 2026-10-25 (khác plan / phát hiện thêm)
 - **Chưa commit/push** (theo yêu cầu). Mọi thay đổi nằm ở working tree nhánh `feature/chatbot-rag`.
 - CB-01: lỗi time zone đã có mục trong `troubleshooting.md`/`local-development.md` → sửa code (`main` + `argLine`) và cập
   nhật 2 mục đó, KHÔNG thêm KI mới; không cần `jvmArguments` vì `main()` tự đặt múi giờ.
-- CB-02: KHÔNG sửa 4 service dùng `Specification.where` (module Người 2) — chỉ cảnh báo deprecation, ghi ở D-27.
+- CB-02: KHÔNG sửa 4 service dùng `Specification.where` (module Người 2) — chỉ cảnh báo deprecation, ghi ở D-48.
 - CB-04: dùng lại mã `NOT_FOUND` chung thay cho `DOCUMENT_NOT_FOUND`/`CONVERSATION_NOT_FOUND`; endpoint hỏi thử là
   `/search-test`; trường bật/tắt tên `isActive` (giống backend); client gửi `Accept: text/event-stream, application/json`.
 - CB-05: thêm ghim `commons-compress` 1.28.0 (Testcontainers kéo 1.24 làm hỏng đọc .docx của Tika ở cả runtime);

@@ -50,9 +50,10 @@ Khám phá: /, /products, /categories/[slug], /combos, /search
   ⚠ PAYMENT_GATEWAY_ERROR → báo thử lại (không có đơn nào được tạo)
 → COD: /checkout/success?orderId=… "Đặt hàng thành công, chờ xác nhận"
 → VNPay: chuyển tới paymentUrl → khách thanh toán trên VNPay
-     VNPay gọi IPN (server-to-server) → đơn CONFIRMED hoặc PAYMENT_FAILED
-     VNPay chuyển khách về /checkout/success?… [GET /payments/vnpay/return] → hiển thị trạng thái
-     (IPN chưa tới → hiển thị "đang xử lý", hỏi lại GET /orders/{id} vài lần)
+     VNPay chuyển khách về /payment/vnpay-return?vnp_… [GET /vnpay/return] và (khi deploy) gọi IPN [GET /vnpay/ipn]
+       → cùng hàm handlePaymentResult (D-28): đơn CONFIRMED hoặc PAYMENT_FAILED, chạy lặp không sao
+     → /checkout/success?orderId=… hiển thị trạng thái (chưa xác nhận → "đang xử lý", hỏi lại GET /orders/{id} vài lần)
+     → đơn CONFIRMED → hệ thống tự tạo vận đơn GHN (COD: khi nhân viên xác nhận)
      khách bỏ dở → sau 15 phút đơn tự huỷ, giải phóng tồn kho và lượt voucher
 → nhân viên xử lý (luồng 7) → SHIPPING → COMPLETED
 → khách nhận thông báo + email ở mỗi bước; sau COMPLETED có thể đánh giá hoặc yêu cầu trả hàng
@@ -67,21 +68,22 @@ Khám phá: /, /products, /categories/[slug], /combos, /search
 
 ## 6. Trả hàng (FR-19)
 ```
-Khách: /account/orders/[id] → đơn COMPLETED, còn trong 7 ngày → "Yêu cầu trả hàng", nhập lý do
-       [POST /orders/{id}/returns] → yêu cầu PENDING; nhân viên nhận thông báo
-  ⚠ RETURN_WINDOW_EXPIRED / RETURN_ALREADY_EXISTS / RETURN_NOT_ALLOWED
-Nhân viên: /admin/returns → mở yêu cầu → Duyệt (APPROVED) hoặc Từ chối (REJECTED, bắt buộc ghi chú)
-       → khi nhận lại hàng → "Xác nhận đã nhận hàng" (COMPLETED)
-       → hệ thống cộng lại tồn kho (ghi nhật ký RETURN), đơn chuyển RETURNED
+Khách: /account/orders/[id] → đơn COMPLETED, còn trong 7 ngày → "Trả hàng/Hoàn tiền"
+       → /account/orders/[id]/return: chọn lý do, chụp / tải 1–2 ảnh, mô tả (không bắt buộc) → "Gửi yêu cầu"
+       [POST /orders/{id}/returns, multipart] → yêu cầu PENDING; nhân viên nhận thông báo
+  ⚠ RETURN_WINDOW_EXPIRED / RETURN_ALREADY_EXISTS / RETURN_NOT_ALLOWED / IMAGE_UPLOAD_FAILED
+Nhân viên: /admin/returns → /admin/returns/[id] → xem ảnh → Duyệt (APPROVED) hoặc Từ chối (REJECTED, bắt buộc ghi chú)
+       → Duyệt là xong (D-41): hệ thống cộng lại tồn kho (ghi nhật ký RETURN), đơn chuyển RETURNED
 Khách nhận thông báo + email ở mỗi bước. Hoàn tiền thực hiện ngoài hệ thống.
 ```
 
 ## 7. Nhân viên xử lý đơn (FR-13)
 ```
 /admin/orders → lọc trạng thái → /admin/orders/[id]
-→ PENDING + COD: "Xác nhận" (CONFIRMED, trừ tồn kho) hoặc "Huỷ" (bắt buộc ghi chú)
+→ PENDING + COD: "Xác nhận" (CONFIRMED, trừ tồn kho, tự tạo vận đơn GHN thu hộ tổng đơn) hoặc "Huỷ" (bắt buộc ghi chú)
   (PENDING + VNPay: không có nút — chờ IPN hoặc tự huỷ khi quá hạn)
-→ CONFIRMED: "Giao hàng" + nhập mã vận đơn vào ghi chú → SHIPPING
+→ CONFIRMED: kiểm tra mã vận đơn GHN (lỗi → "Tạo lại vận đơn"), "Bàn giao vận chuyển" → SHIPPING (ghi chú tự kèm mã vận đơn)
+→ "Xem hành trình" đọc trạng thái vận đơn từ GHN
 → SHIPPING: "Hoàn tất" → COMPLETED (COD: ghi nhận đã thu tiền)
 Mỗi bước ghi lịch sử, gửi thông báo + email cho khách.
   ⚠ INVALID_STATUS_TRANSITION → tải lại đơn (có thể người khác vừa xử lý)
@@ -97,9 +99,15 @@ Mỗi bước ghi lịch sử, gửi thông báo + email cho khách.
 
 ## 9. Đánh giá (FR-18)
 ```
-/account/orders/[id] (đơn COMPLETED) → "Viết đánh giá" ở dòng hàng → sao 1–5 + nội dung  [POST /reviews]
-  ⚠ REVIEW_ALREADY_EXISTS → chuyển sang sửa
-/account/reviews → sửa [PUT /reviews/{id}] / xoá [DELETE /reviews/{id}]
+/account/orders/[id] (đơn COMPLETED) → "Viết đánh giá" ở từng dòng hàng → hộp thoại: sao 1–5 (bắt buộc) + nội dung  [POST /reviews]
+  ⚠ REVIEW_ALREADY_EXISTS → tải đánh giá cũ [GET /reviews/mine] và chuyển sang sửa
+  đã đánh giá → "Xem đánh giá" → sửa [PUT /reviews/{id}] / xoá [DELETE /reviews/{id}]
+  ⚠ REVIEW_HIDDEN (bị nhân viên ẩn) → chỉ còn nút Xoá, hiện lý do
+/products/[slug], /combos/[slug] → tab Đánh giá: tổng quan + phân bố sao [GET .../reviews/summary]
+  → lọc theo sao, "Xem thêm" [GET .../reviews?rating=&page=]
+  → khối "Đánh giá của bạn" [GET /reviews/mine]: viết (nếu đã nhận hàng) / sửa / xoá
+  đánh giá chứa ngôn từ không phù hợp → nội dung bị làm mờ, bấm "Hiển thị" để đọc (D-33)
+/admin/reviews (Employee/Admin) → lọc → Ẩn (nhập lý do) / Hiện lại / Đánh dấu an toàn / Xoá (Admin)  [/admin/reviews/*]
 ```
 
 ## 10. Yêu thích (FR-20)
@@ -119,10 +127,17 @@ Nhân viên: /admin/support → danh sách hội thoại (mới nhất lên đ�
 
 ## 12. Thông báo (FR-22)
 ```
-Sự kiện (đơn đổi trạng thái, trả hàng, tin nhắn hỗ trợ, đơn mới/yêu cầu trả hàng mới cho nhân viên)
-→ lưu notifications → đẩy WS /user/queue/notifications → chuông tăng số chưa đọc + toast
+Sự kiện (danh sách loại theo role: D-42) → lưu notifications (mỗi người nhận một dòng; sự kiện lặp gộp vào dòng đang mở)
+→ đẩy WS /user/queue/notifications {event: CREATED | UPDATED} → chuông tăng số chưa đọc + toast
 → bấm thông báo → đánh dấu đã đọc [PATCH /notifications/{id}/read] → đi tới link
-→ /account/notifications: lọc, "Đánh dấu tất cả đã đọc" [PATCH /notifications/read-all]
+→ /account/notifications (khách) hoặc /admin/notifications (nhân viên): lọc, "Đánh dấu tất cả đã đọc" [PATCH /notifications/read-all]
+```
+
+Nhân viên — việc đã có người làm (D-43):
+```
+NV A và NV B cùng nhận "Đơn mới #CV108" → NV A xác nhận đơn [PATCH /admin/orders/108/status]
+→ thông báo của A và B chuyển "Đã xử lý bởi A lúc …"; B nhận WS {event: RESOLVED}: mục mờ đi, badge giảm
+→ nếu B vẫn bấm xác nhận (trước khi WS tới) → 409 INVALID_STATUS_TRANSITION → "Đã có người xử lý", tải lại đơn
 ```
 
 ## 13. Quản trị nội dung (FR-05, 06, 14–17, 21) — tóm tắt

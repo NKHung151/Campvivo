@@ -35,7 +35,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Gửi tin nhắn và trả lời dạng SSE (api.md 4.12): lưu tin USER → gọi model kèm lịch sử + tool → đẩy `delta` khi có
+ * Gửi tin nhắn và trả lời dạng SSE (api.md 4.13): lưu tin USER → gọi model kèm lịch sử + tool → đẩy `delta` khi có
  * chữ → xong thì đẩy `cards`, `sources`, lưu tin ASSISTANT, đẩy `done`. Lỗi model → `error` AI_UNAVAILABLE, không
  * lưu câu trả lời dở. Kiểm tra quyền/giới hạn/độ dài làm TRƯỚC khi mở stream để lỗi trả về JSON thường.
  */

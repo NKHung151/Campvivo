@@ -34,7 +34,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * Admin quản lý tài liệu cho chatbot — api.md 4.12. Quyền ADMIN (SecurityConfig).
+ * Admin quản lý tài liệu cho chatbot — api.md 4.13. Quyền ADMIN (SecurityConfig).
  */
 @RestController
 @RequestMapping("/api/admin/chatbot/documents")

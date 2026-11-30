@@ -37,6 +37,7 @@ Lưu ý thiết kế xuyên tier:
 | FR-16 | Voucher: danh sách, thêm, sửa, xoá (chỉ khi chưa dùng; đã dùng thì tắt `is_active`) | 2 | Admin | Manage promotions, View voucher list, Add/Update/Delete voucher |
 | FR-17 | Chiến dịch giảm giá theo sản phẩm, có thời hạn; gán sản phẩm; trang chiến dịch | 2 | Admin | View discount campaigns, Add campaign, Update campaign |
 | FR-19b | Xử lý yêu cầu trả hàng: duyệt / từ chối / xác nhận đã nhận hàng | 2 | Admin, Employee | Process return request (bổ sung, xem D-07) |
+| FR-18b | Quản trị đánh giá: lọc, ẩn (có lý do) / hiện lại, đánh dấu an toàn; xoá (chỉ Admin) | 2 | Admin, Employee | Moderate review (bổ sung, xem D-31) |
 | FR-21b | Quản lý bài viết: danh sách, tạo, sửa, xoá, xuất bản | 2 | Admin | Manage article |
 | FR-24 | Dashboard: doanh thu và số đơn theo khoảng ngày / theo tháng / theo năm; top sản phẩm bán chạy | 2 | Admin | View analytics dashboard, Filter by date range/month/year |
 | FR-26b | Trả lời chat hỗ trợ | 2 | Admin, Employee | Exchange support messages |
@@ -49,7 +50,7 @@ Lưu ý thiết kế xuyên tier:
 | FR-10 | Đặt hàng từ giỏ: nhập thông tin người nhận (tự điền từ hồ sơ), chọn phương thức thanh toán, áp voucher; giữ chỗ tồn kho có khoá | 1 | Customer | Place order, Select shipping address, Choose payment method, Apply promotion code |
 | FR-11 | Thanh toán VNPay (IPN idempotent) hoặc COD | 1 | Customer, System | Pay order |
 | FR-12 | Đơn cá nhân: lịch sử, chi tiết, huỷ khi PENDING | 1 | Customer | Manage individual orders, View orders history, View order detail, Cancel order |
-| FR-18 | Đánh giá: viết (đã mua, đơn COMPLETED), sửa, xoá, xem danh sách đánh giá của mình | 2 | Customer | Write review, Update review, Manage review |
+| FR-18 | Đánh giá: viết (đã mua, đơn COMPLETED), sửa, xoá ngay tại trang mặt hàng và chi tiết đơn (D-34); lọc theo số sao; tự làm mờ ngôn từ không phù hợp (D-33) | 2 | Customer | Write review, Update review, Manage review |
 | FR-19a | Gửi yêu cầu trả hàng cho đơn COMPLETED trong thời hạn | 2 | Customer | Return order |
 
 ## Phân hệ 4 — Khám phá và hỗ trợ
@@ -65,7 +66,7 @@ Lưu ý thiết kế xuyên tier:
 
 | Mã | Yêu cầu | Tier | Use case (báo cáo) |
 |---|---|---|---|
-| FR-22 | Thông báo in-app realtime; xem, lọc đã đọc/chưa đọc, đánh dấu tất cả đã đọc | 2 | Push realtime notification, View notification, Filter by status, Mark as read all |
+| FR-22 | Thông báo in-app realtime theo role (khách: đơn, trả hàng, trả lời chat, voucher mới, yêu thích giảm giá / có hàng lại; nhân viên: đơn COD mới, đơn VNPay đã thanh toán, trả hàng mới, khách nhắn tin, sắp hết hàng, đánh giá cần kiểm duyệt — D-42); thông báo cần xử lý hiện "Đã xử lý bởi …" ở mọi nhân viên (D-43); xem, lọc đã đọc/chưa đọc (nhân viên: thêm chưa xử lý), đánh dấu tất cả đã đọc | 2 | Push realtime notification, View notification, Filter by status, Mark as read all |
 | FR-23 | Email tự động: OTP (Tier 1, thuộc FR-01/03), xác nhận đặt hàng, đổi trạng thái đơn, kết quả trả hàng | 2 | Send email |
 | FR-25 | Gợi ý sản phẩm/combo mua kèm (co-purchase bằng SQL) | 2 | Gợi ý combo, sản phẩm |
 | FR-26 | Kênh chat realtime (hạ tầng cho FR-26a/b) | 2 | Chat |
@@ -76,7 +77,7 @@ Lưu ý thiết kế xuyên tier:
 | Mã | Yêu cầu | Ghi chú |
 |---|---|---|
 | FR-27 | Thanh toán MoMo | Thêm implementation `PaymentGateway` mới (xem `architecture.md`) |
-| FR-28 | Chatbot AI | **Đang làm** (2026-10-25) — service riêng dùng chung DB (D-28), mô tả ở mục "FR-28 Chatbot AI" bên dưới; không đổi `support_messages` |
+| FR-28 | Chatbot AI | **Đang làm** (2026-10-25) — service riêng dùng chung DB (D-49), mô tả ở mục "FR-28 Chatbot AI" bên dưới; không đổi `support_messages` |
 
 ## Mô tả chi tiết từng FR
 
@@ -141,8 +142,11 @@ xem BR-xx trong `database.md`.
 - **Chính:** danh sách sản phẩm + combo với `stock`, `reserved`, `available`, cảnh báo khi
   `available ≤ app.inventory.low-stock-threshold` (mặc định 5). Điều chỉnh: chọn mặt hàng,
   `change_quantity` (+ nhập / − xuất), lý do (IMPORT/EXPORT/ADJUST), ghi chú → ghi
-  `inventory_logs` (BR-8).
-- **Ngoại lệ:** `change_quantity = 0` hoặc làm `stock < reserved` → `INVALID_STOCK_ADJUSTMENT`.
+  `inventory_logs` (BR-8). Combo chỉ được giảm tay (hỏng/mất); muốn thêm bộ combo phải đóng gói để trừ hàng lẻ —
+  đóng gói/tháo làm được ngay ở trang Tồn kho và cũng ghi nhật ký (D-36). Kiểm kê: nhập số đếm thực tế, hệ thống tự tính
+  chênh lệch (ADJUST).
+- **Ngoại lệ:** `change_quantity = 0` hoặc làm `stock < reserved` → `INVALID_STOCK_ADJUSTMENT`; nhập tay combo →
+  `INVALID_STOCK_ADJUSTMENT`.
 
 ### FR-09 Giỏ hàng
 - **Chính:** mỗi Customer có 1 giỏ. Thêm mặt hàng đã có trong giỏ → cộng dồn số lượng. Giá luôn
@@ -163,11 +167,11 @@ xem BR-xx trong `database.md`.
   `PAYMENT_GATEWAY_ERROR` (rollback toàn bộ, không tạo đơn).
 
 ### FR-11 Thanh toán
-- **VNPay:** khách được chuyển sang cổng; VNPay gọi IPN → xác minh (BR-12) → thành công: đơn
-  `CONFIRMED`, trừ tồn kho thật; thất bại: `PAYMENT_FAILED`, giải phóng giữ chỗ, trả lượt
-  voucher. Trang return chỉ hiển thị kết quả (đọc trạng thái đơn). Đơn VNPay PENDING quá 15 phút
-  → huỷ tự động (BR-3).
-- **COD:** đơn PENDING đến khi Employee/Admin xác nhận → `CONFIRMED`. Không timeout.
+- **VNPay:** khách được chuyển sang cổng; kết quả về qua Return URL (`/payment/vnpay-return`) và IPN — cùng một hàm
+  `handlePaymentResult` (BR-12, D-28) → xác minh chữ ký + số tiền → thành công: đơn `CONFIRMED`, trừ tồn kho thật, tự tạo
+  vận đơn GHN; thất bại: `PAYMENT_FAILED`, giải phóng giữ chỗ, trả lượt voucher. Gọi lặp/đồng thời chỉ xử lý một lần.
+  Đơn VNPay PENDING quá 15 phút → huỷ tự động (BR-3).
+- **COD:** đơn PENDING đến khi Employee/Admin xác nhận → `CONFIRMED` (tự tạo vận đơn GHN, thu hộ tổng đơn). Không timeout.
 - Thanh toán lại cho đơn `PAYMENT_FAILED`: không hỗ trợ — khách đặt đơn mới.
 
 ### FR-12 Đơn cá nhân
@@ -199,7 +203,9 @@ xem BR-xx trong `database.md`.
 
 ### FR-16 Voucher
 - **Chính:** mã (in hoa, duy nhất), loại `PERCENTAGE`/`FIXED_AMOUNT`, giá trị, giảm tối đa (cho
-  PERCENTAGE), đơn tối thiểu, số lượng phát hành, ngày bắt đầu/hết hạn, bật/tắt. Áp dụng theo BR-5.
+  PERCENTAGE), đơn tối thiểu, số lượng phát hành, ngày bắt đầu/hết hạn, bật/tắt, hiển thị công khai. Áp dụng theo BR-5.
+  Khách nhập mã hoặc chọn từ danh sách mã công khai ở trang thanh toán (kèm lý do mã chưa dùng được, mã giảm nhiều nhất
+  được đánh dấu); thanh PromoBar hiện các mã công khai đang có (D-29).
 - **Ngoại lệ:** xoá voucher đã có đơn sử dụng → `VOUCHER_IN_USE` (chỉ được tắt); `quantity` nhỏ
   hơn `used_count` → `VALIDATION_ERROR`.
 
@@ -209,22 +215,36 @@ xem BR-xx trong `database.md`.
 - **Ngoại lệ:** `end_date ≤ start_date` → `VALIDATION_ERROR`.
 
 ### FR-18 Đánh giá
-- **Chính:** rating 1–5 + nội dung (tuỳ chọn) cho sản phẩm hoặc combo đã mua (BR-10). Sửa/xoá
-  đánh giá của mình. Trang chi tiết mặt hàng hiển thị điểm trung bình + số lượt + danh sách.
-- **Ngoại lệ:** chưa mua → `NOT_PURCHASED`; đã có đánh giá → `REVIEW_ALREADY_EXISTS`; sửa/xoá
-  đánh giá của người khác → 404 `NOT_FOUND`.
+- **Chính:** rating 1–5 (bắt buộc) + nội dung (tuỳ chọn, ≤ 2000 ký tự) cho sản phẩm hoặc combo đã mua (BR-10). Viết từ
+  nút "Viết đánh giá" ở từng dòng hàng của đơn COMPLETED hoặc ở trang chi tiết mặt hàng; sửa/xoá đánh giá của mình ở hai nơi đó
+  (không có trang "Đánh giá của tôi" — D-34). Trang chi tiết sản phẩm/combo hiển thị điểm trung bình + số lượt + phân bố sao +
+  danh sách (mới nhất trước, lọc theo số sao — D-32). Thẻ mặt hàng hiển thị sao thật; chưa có đánh giá → sao trống.
+- **Làm mờ (D-33):** nội dung chứa từ trong từ điển từ cấm → đánh giá vẫn đăng nhưng nội dung bị làm mờ kèm cảnh báo, người xem
+  bấm "Hiển thị" mới đọc; chủ đánh giá thấy rõ kèm ghi chú. Sửa nội dung → kiểm tra lại.
+- **Ngoại lệ:** chưa mua → `NOT_PURCHASED`; đã có đánh giá → `REVIEW_ALREADY_EXISTS` (giao diện chuyển sang sửa); sửa/xoá
+  đánh giá của người khác → 404 `NOT_FOUND`; sửa đánh giá đã bị nhân viên ẩn → `REVIEW_HIDDEN` (chỉ xoá được).
+
+### FR-18b Quản trị đánh giá (Employee/Admin)
+- **Chính:** `/admin/reviews` lọc theo khách/mặt hàng, loại, số sao, trạng thái (đang hiện / đã ẩn / bị làm mờ). Ẩn (bắt buộc
+  lý do) → đánh giá biến mất khỏi trang công khai và không tính điểm, chủ thấy lý do; Hiện lại; Đánh dấu an toàn → bỏ làm mờ
+  (hệ thống bắt nhầm). Admin xoá cứng (spam) → khách viết lại được (D-31).
+- **Ngoại lệ:** ẩn thiếu lý do → `VALIDATION_ERROR`; Employee xoá → 403 `FORBIDDEN`.
 
 ### FR-19 Trả hàng
-- **Khách:** chọn đơn COMPLETED → nhập lý do → tạo yêu cầu `PENDING` (BR-9).
-- **Nhân viên:** duyệt (`APPROVED`) hoặc từ chối (`REJECTED`, bắt buộc ghi chú); sau khi nhận
-  hàng → `COMPLETED`: cộng tồn kho, ghi log, đơn `RETURNED`. Mỗi bước phát thông báo + email.
+- **Khách:** chọn đơn COMPLETED → chọn lý do, chụp / tải 1–2 ảnh, mô tả (không bắt buộc) → tạo yêu cầu `PENDING`
+  (BR-9, D-41).
+- **Nhân viên:** duyệt (`APPROVED` — hoàn tất luôn: cộng tồn kho, ghi log, đơn `RETURNED`) hoặc từ chối (`REJECTED`, bắt
+  buộc ghi chú). Mỗi bước phát thông báo + email (chưa làm — module notification).
 - **Ngoại lệ:** đơn không COMPLETED → `RETURN_NOT_ALLOWED`; quá hạn → `RETURN_WINDOW_EXPIRED`;
   đã có yêu cầu → `RETURN_ALREADY_EXISTS`; thao tác sai trạng thái yêu cầu →
   `INVALID_STATUS_TRANSITION`.
 
 ### FR-20 Yêu thích
 - **Chính:** thêm/bỏ sản phẩm, combo, bài viết; xem danh sách theo loại. Thêm lại mục đã có →
-  trả thành công (idempotent).
+  trả thành công (idempotent). Trang chi tiết / giỏ hàng biết mục nào đã thích qua `GET /users/me/favorites/ids` (D-47).
+- **Ngoại lệ:** mặt hàng không tồn tại / đang tắt, bài chưa xuất bản → `NOT_FOUND`; chưa đăng nhập → chuyển `/login`; tài
+  khoản nhân viên không có yêu thích. Mặt hàng bị ẩn sau khi thích: không hiện trong danh sách (không xoá), bật lại là hiện lại.
+- Khách nhận thông báo khi mặt hàng yêu thích vào chiến dịch giảm giá / có hàng trở lại (FR-22).
 
 ### FR-21 Bài viết
 - **Chính:** tiêu đề, slug, tóm tắt, nội dung (HTML đã sanitize), ảnh đại diện, phân loại
@@ -259,7 +279,7 @@ xem BR-xx trong `database.md`.
   Tin của nhân viên lưu `user_id` = khách, `is_from_staff = true` (D-05).
 - Nội dung 1–2000 ký tự, chỉ text.
 
-### FR-28 Chatbot AI (Tier 3, D-28)
+### FR-28 Chatbot AI (Tier 3, D-49)
 - **Ai dùng:** chỉ Customer đã đăng nhập. Admin quản lý tài liệu cho bot ở `/admin/chatbot/documents`.
 - **Hỏi theo tài liệu:** bot tìm đoạn liên quan trong tài liệu đang bật và đã xử lý xong (`READY`), trả lời kèm nguồn
   (tên tài liệu, trang). Admin tắt/xoá/thay tài liệu thì từ câu hỏi sau bot dùng nội dung mới.

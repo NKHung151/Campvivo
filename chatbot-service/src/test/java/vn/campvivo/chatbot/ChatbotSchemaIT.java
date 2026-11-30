@@ -34,7 +34,10 @@ class ChatbotSchemaIT extends IntegrationTest {
         long backendRows = jdbc.sql("SELECT count(*) FROM flyway_schema_history WHERE script LIKE '%chatbot%'")
                 .query(Long.class).single();
         assertThat(backendRows).isZero();
-        // Seed backend vẫn nguyên
-        assertThat(jdbc.sql("SELECT count(*) FROM products").query(Long.class).single()).isEqualTo(400L);
+        // Lịch sử + dữ liệu seed backend vẫn nguyên (không so số cố định: seed backend đổi theo thời gian, vd. V11 xoá
+        // sản phẩm Xe máy / Ô tô — D-38)
+        assertThat(jdbc.sql("SELECT count(*) FROM flyway_schema_history WHERE NOT success").query(Long.class).single())
+                .isZero();
+        assertThat(jdbc.sql("SELECT count(*) FROM products").query(Long.class).single()).isPositive();
     }
 }

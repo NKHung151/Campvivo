@@ -12,7 +12,8 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Phần thuần Java của tư vấn: đọc sức chứa lều, số lượng cần theo slot, nhận "đã có ..." không dấu.
+ * Phần thuần Java của tư vấn: đọc sức chứa lều, số lượng cần theo slot, nhận "đã có ..." không dấu, loại theo tên,
+ * nhận đồ mùa đông theo tên.
  */
 class AdvisorUnitTest {
 
@@ -37,15 +38,14 @@ class AdvisorUnitTest {
 
     @Test
     void recognisesOwnedItemsWithoutDiacritics() {
-        Slot tent = new Slot("tent", "Lều", List.of("leu-trai"), List.of(), List.of(), true, QuantityMode.CAPACITY,
-                1, 4, 30, List.of("lều", "tent"), List.of("lều", "tent"));
-        ResolvedSlot resolved = ResolvedSlot.of(tent,
-                Map.of("leu-trai", new CategoryNode(179, 58L, "Lều trại", "leu-trai", "/9/58/179/")));
+        Slot tent = new Slot("tent", "Lều", List.of("leu"), List.of(), List.of(), List.of(), true,
+                QuantityMode.CAPACITY, 1, 4, 30, List.of("lều", "tent"), List.of("lều", "tent"));
+        ResolvedSlot resolved = ResolvedSlot.of(tent, Map.of("leu", new CategoryNode(301, 300L, "Lều", "leu", "/300/301/")));
         assertThat(resolved.mentionedIn("nhà mình có LEU rồi")).isTrue();
         assertThat(resolved.mentionedIn("Đã có lều")).isTrue();
         assertThat(resolved.mentionedIn("đã có bếp")).isFalse();
-        assertThat(resolved.matches("/9/58/179/")).isTrue();
-        assertThat(resolved.matches("/9/58/180/")).isFalse();
+        assertThat(resolved.matches("/300/301/", "Lều 2 người")).isTrue();
+        assertThat(resolved.matches("/300/302/", "Lều 2 người")).isFalse();
         // Chống hàng gắn nhầm danh mục: chỉ nhận sản phẩm lẻ có từ khoá trong tên
         assertThat(resolved.acceptsName("Lều 4 người Naturehike")).isTrue();
         assertThat(resolved.acceptsName("LEU cam trai")).isTrue();
@@ -53,12 +53,31 @@ class AdvisorUnitTest {
     }
 
     @Test
+    void excludesByNameAndDetectsWinterItemsByName() {
+        Slot backpack = new Slot("backpack", "Balo", List.of("balo"), List.of(), List.of("áo mưa", "raincover"),
+                List.of(), true, QuantityMode.PER_PERSON, 1, 4, 30, List.of(), List.of());
+        ResolvedSlot b = ResolvedSlot.of(backpack, Map.of("balo", new CategoryNode(401, 400L, "Balo", "balo", "/400/401/")));
+        assertThat(b.matches("/400/401/", "Balo leo núi 20L Senterlan")).isTrue();
+        // "Áo mưa balo" nằm trong danh mục Balo (cả thành phần combo) không được tính là balo
+        assertThat(b.matches("/400/401/", "Áo mưa balo 30-50L Ryder Rucksack Raincover")).isFalse();
+        assertThat(b.matches("/400/401/", "AO MUA balo")).isFalse();
+
+        Slot bag = new Slot("bag", "Túi ngủ", List.of(), List.of(), List.of(), List.of("mùa đông", "winter"), true,
+                QuantityMode.PER_PERSON, 1, 4, 20, List.of(), List.of());
+        ResolvedSlot r = ResolvedSlot.of(bag, Map.of());
+        assertThat(r.hasWinterKeywords()).isTrue();
+        assertThat(r.isWinter("Túi ngủ mùa đông 2 lớp Ryder")).isTrue();
+        assertThat(r.isWinter("Tui ngu MUA DONG")).isTrue();
+        assertThat(r.isWinter("Túi ngủ mùa hè Naturehike")).isFalse();
+    }
+
+    @Test
     void estimatesPeopleFromPerPersonAndCapacitySlots() {
-        Slot tent = new Slot("tent", "Lều", List.of(), List.of(), List.of(), true, QuantityMode.CAPACITY, 1, 4, 30,
+        Slot tent = new Slot("tent", "Lều", List.of(), List.of(), List.of(), List.of(), true, QuantityMode.CAPACITY, 1, 4, 30,
                 List.of(), List.of());
-        Slot bag = new Slot("bag", "Túi ngủ", List.of(), List.of(), List.of(), true, QuantityMode.PER_PERSON, 1, 4,
+        Slot bag = new Slot("bag", "Túi ngủ", List.of(), List.of(), List.of(), List.of(), true, QuantityMode.PER_PERSON, 1, 4,
                 20, List.of(), List.of());
-        Slot stove = new Slot("stove", "Bếp", List.of(), List.of(), List.of(), false, QuantityMode.PER_GROUP, 1, 4,
+        Slot stove = new Slot("stove", "Bếp", List.of(), List.of(), List.of(), List.of(), false, QuantityMode.PER_GROUP, 1, 4,
                 10, List.of(), List.of());
         List<ResolvedSlot> slots = List.of(ResolvedSlot.of(tent, Map.of()), ResolvedSlot.of(bag, Map.of()),
                 ResolvedSlot.of(stove, Map.of()));
@@ -67,7 +86,7 @@ class AdvisorUnitTest {
     }
 
     private static Slot slot(QuantityMode mode, int amount, int groupSize) {
-        return new Slot("k", "Món", List.of(), List.of(), List.of(), true, mode, amount, groupSize, 10, List.of(),
+        return new Slot("k", "Món", List.of(), List.of(), List.of(), List.of(), true, mode, amount, groupSize, 10, List.of(),
                 List.of());
     }
 }

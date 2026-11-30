@@ -6,7 +6,7 @@ import { ApiError, CLIENT_ERROR_CODES, networkError, toApiError } from "@/servic
 import { authService } from "@/services/authService";
 
 /**
- * Client gọi chatbot-service (FR-28, D-28) — cùng quy ước với `apiClient` (gắn token, bóc `data`, lỗi → ApiError) nhưng
+ * Client gọi chatbot-service (FR-28, D-49) — cùng quy ước với `apiClient` (gắn token, bóc `data`, lỗi → ApiError) nhưng
  * trỏ `CHATBOT_API_URL`. Khi gộp chatbot vào backend thì xoá file này, các service dùng thẳng `apiClient`.
  * 401 UNAUTHORIZED: hỏi lại backend `/users/me` qua `apiClient` để luồng hết phiên chung (AuthProvider) xử lý.
  */

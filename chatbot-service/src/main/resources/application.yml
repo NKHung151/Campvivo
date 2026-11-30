@@ -12,7 +12,7 @@ spring:
       max-file-size: 20MB
       max-request-size: 21MB
   flyway:
-    # Dùng chung DB với backend (D-28): lịch sử migration riêng, chỉ tạo bảng chatbot_*.
+    # Dùng chung DB với backend (D-49): lịch sử migration riêng, chỉ tạo bảng chatbot_*.
     # DB đã có bảng của backend nên phải baseline; version 0 để V1 của chatbot vẫn chạy.
     table: flyway_schema_history_chatbot
     locations: classpath:db/chatbot

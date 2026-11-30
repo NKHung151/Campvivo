@@ -1,8 +1,8 @@
 # chatbot-service — Chatbot AI Campvivo (FR-28)
 
 Service Spring Boot riêng (cổng **8090**) dùng **chung database `campvivo`** với backend: chỉ đọc sản phẩm, combo, danh
-mục, user; chỉ ghi các bảng `chatbot_*`. Quyết định và lý do: `docs/99-ghi-chu/decisions.md` D-27, D-28. API:
-`docs/02-ky-thuat/api.md` mục 4.12. Bảng: `docs/02-ky-thuat/database.md` mục 3.24.
+mục, user; chỉ ghi các bảng `chatbot_*`. Quyết định và lý do: `docs/99-ghi-chu/decisions.md` D-48, D-49. API:
+`docs/02-ky-thuat/api.md` mục 4.13. Bảng: `docs/02-ky-thuat/database.md` mục 3.24.
 
 - Spring Boot 3.5.16, Spring AI 1.1.8 (OpenAI chat + `text-embedding-3-small`), PostgreSQL 16 + pgvector.
 - Chat chỉ cho **CUSTOMER** (JWT do backend cấp, chung `JWT_SECRET`); quản lý tài liệu chỉ **ADMIN**.

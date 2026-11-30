@@ -12,7 +12,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
- * Request/response của API admin tài liệu — api.md 4.12 (ChatbotDocument, ChatbotDocumentDetail, RetrievalHit).
+ * Request/response của API admin tài liệu — api.md 4.13 (ChatbotDocument, ChatbotDocumentDetail, RetrievalHit).
  */
 public final class DocumentDtos {
 

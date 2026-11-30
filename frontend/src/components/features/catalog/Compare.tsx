@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { ProductCard } from "@/types/shop";
 import { productHref, vnd } from "@/lib/format";
@@ -11,6 +12,7 @@ const MAX = 3;
 const KEY = "cv-compare";
 
 interface CompareRow {
+  id: number;
   slug: string;
   name: string;
   img: string;
@@ -19,6 +21,7 @@ interface CompareRow {
   brand: string;
   rating: number | null;
   specs: [string, string][];
+  hasOptions: boolean;
 }
 
 export function useCompare() {
@@ -72,6 +75,7 @@ export function CompareBar({ compare }: { compare: ReturnType<typeof useCompare>
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<CompareRow[] | null>(null);
   const { addToCart, notify } = useShop();
+  const router = useRouter();
 
   useEffect(() => {
     if (!open) return;
@@ -181,10 +185,14 @@ export function CompareBar({ compare }: { compare: ReturnType<typeof useCompare>
                       <button
                         type="button"
                         className="cmp-footer-cart"
-                        onClick={() => {
+                        onClick={async () => {
                           if (!r.price) return;
-                          addToCart({ slug: r.slug, name: r.name, img: r.img, sku: "", variant: null, price: r.price });
-                          notify("Đã thêm vào giỏ hàng");
+                          if (r.hasOptions) {
+                            notify("Vui lòng chọn màu / size trước khi thêm vào giỏ");
+                            router.push(productHref(r.slug));
+                            return;
+                          }
+                          if (await addToCart({ productId: r.id })) notify("Đã thêm vào giỏ hàng");
                         }}
                       >
                         Thêm vào giỏ

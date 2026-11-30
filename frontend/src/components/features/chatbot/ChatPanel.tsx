@@ -198,34 +198,34 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
   const empty = !loading && messages.length === 0 && !pending;
 
   return (
-    <div className="cv-chat-panel" role="dialog" aria-label="Trợ lý Campvivo">
-      <header className="cv-chat-head">
-        <button type="button" className="cv-chat-icon-btn" onClick={() => setShowList((v) => !v)} aria-label="Danh sách cuộc trò chuyện" aria-expanded={showList}>
+    <div className="cv-bot-panel" role="dialog" aria-label="Trợ lý Campvivo">
+      <header className="cv-bot-head">
+        <button type="button" className="cv-bot-icon-btn" onClick={() => setShowList((v) => !v)} aria-label="Danh sách cuộc trò chuyện" aria-expanded={showList}>
           ☰
         </button>
-        <div className="cv-chat-title">
+        <div className="cv-bot-title">
           <strong>Trợ lý Campvivo</strong>
           <span>Tư vấn đồ dã ngoại, combo, chính sách</span>
         </div>
-        <button type="button" className="cv-chat-icon-btn" onClick={startNew} aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới">
+        <button type="button" className="cv-bot-icon-btn" onClick={startNew} aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới">
           ＋
         </button>
-        <button type="button" className="cv-chat-icon-btn" onClick={onClose} aria-label="Đóng">
+        <button type="button" className="cv-bot-icon-btn" onClick={onClose} aria-label="Đóng">
           ✕
         </button>
       </header>
 
       {showList && (
-        <nav className="cv-chat-list" aria-label="Cuộc trò chuyện">
+        <nav className="cv-bot-list" aria-label="Cuộc trò chuyện">
           {conversations.length === 0 ? (
-            <p className="cv-chat-muted">Chưa có cuộc trò chuyện nào.</p>
+            <p className="cv-bot-muted">Chưa có cuộc trò chuyện nào.</p>
           ) : (
             conversations.map((c) => (
-              <div key={c.id} className={`cv-chat-list-item${c.id === activeId ? " is-active" : ""}`}>
+              <div key={c.id} className={`cv-bot-list-item${c.id === activeId ? " is-active" : ""}`}>
                 <button type="button" onClick={() => void openConversation(c.id)} title={c.title}>
                   {c.title}
                 </button>
-                <button type="button" className="cv-chat-icon-btn" onClick={() => void remove(c)} aria-label={`Xoá ${c.title}`}>
+                <button type="button" className="cv-bot-icon-btn" onClick={() => void remove(c)} aria-label={`Xoá ${c.title}`}>
                   🗑
                 </button>
               </div>
@@ -234,15 +234,15 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
         </nav>
       )}
 
-      <div className="cv-chat-body">
-        {loading && <p className="cv-chat-muted">Đang tải…</p>}
+      <div className="cv-bot-body">
+        {loading && <p className="cv-bot-muted">Đang tải…</p>}
         {empty && (
-          <div className="cv-chat-welcome">
+          <div className="cv-bot-welcome">
             <p>
               Xin chào! Mình có thể tìm sản phẩm theo tầm giá, tư vấn combo theo số người và ngân sách, hoặc giải đáp chính sách
               của cửa hàng.
             </p>
-            <div className="cv-chat-suggest">
+            <div className="cv-bot-suggest">
               {SUGGESTIONS.map((s) => (
                 <button key={s} type="button" onClick={() => void send(s)} disabled={sending}>
                   {s}
@@ -256,7 +256,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
         ))}
         {pending && <ChatMessageView role="ASSISTANT" content={pending.content} cards={pending.cards} sources={pending.sources} streaming />}
         {error && (
-          <div className="cv-chat-error" role="alert">
+          <div className="cv-bot-error" role="alert">
             {error}
             {lastFailed && (
               <button type="button" onClick={retry} disabled={sending}>
@@ -269,7 +269,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
       </div>
 
       <form
-        className="cv-chat-input"
+        className="cv-bot-input"
         onSubmit={(e) => {
           e.preventDefault();
           void send(input);
@@ -292,16 +292,16 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
           aria-label="Câu hỏi cho trợ lý"
         />
         {sending ? (
-          <button type="button" onClick={() => abortRef.current?.abort()} className="cv-chat-send">
+          <button type="button" onClick={() => abortRef.current?.abort()} className="cv-bot-send">
             Dừng
           </button>
         ) : (
-          <button type="submit" className="cv-chat-send" disabled={!input.trim()}>
+          <button type="submit" className="cv-bot-send" disabled={!input.trim()}>
             Gửi
           </button>
         )}
       </form>
-      <p className="cv-chat-foot">Trợ lý AI có thể nhầm lẫn. Giá và tồn kho theo thẻ sản phẩm hiển thị.</p>
+      <p className="cv-bot-foot">Trợ lý AI có thể nhầm lẫn. Giá và tồn kho theo thẻ sản phẩm hiển thị.</p>
     </div>
   );
 }

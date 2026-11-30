@@ -28,10 +28,12 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Đọc catalog bằng SQL trên DB dùng chung (D-28) — chỉ SELECT, query cố định, tham số bind (không ghép chuỗi giá trị).
+ * Đọc catalog bằng SQL trên DB dùng chung (D-49) — chỉ SELECT, query cố định, tham số bind (không ghép chuỗi giá trị).
  * Schema theo docs/02-ky-thuat/database.md 3.2–3.6; đổi tên cột ở đó thì JdbcCatalogReaderIT báo lỗi.
  * <p>Xếp hạng khi có câu tìm: 0.7 × độ giống embedding (chatbot_item_embeddings) + 0.3 × word_similarity của chữ
  * đã bỏ dấu (pg_trgm + unaccent). Chưa có embedding thì chỉ dùng chữ và lọc bớt kết quả không liên quan.
+ * <p>Giá sản phẩm = giá bán sau chiến dịch (D-30): lọc, sắp xếp, hiển thị, tư vấn ngân sách đều theo giá này; giá gốc
+ * giữ ở {@code originalPrice}. Combo không có giá chiến dịch.
  */
 @Repository
 public class JdbcCatalogReader implements CatalogReadPort {
@@ -42,13 +44,32 @@ public class JdbcCatalogReader implements CatalogReadPort {
     private static final double TEXT_ONLY_MIN_SIMILARITY = 0.3;
     private static final int DESCRIPTION_MAX_CHARS = 600;
 
+    /**
+     * Giá bán sau chiến dịch của sản phẩm alias {@code p} → cột {@code sp.sale_price}. CHÉP ĐÚNG công thức
+     * {@code @Formula} của {@code vn.campvivo.catalog.Product.salePrice} ở backend (D-30): mức thấp nhất trên các chiến
+     * dịch đang hiệu lực theo {@code now()} của DB, không có thì {@code price}. Đổi công thức ở backend phải đổi ở đây
+     * (JdbcCatalogReaderIT kiểm cả PERCENTAGE, FIXED_AMOUNT, chiến dịch hết hạn/tắt).
+     */
+    static final String SALE_PRICE_JOIN = """
+             LEFT JOIN LATERAL (
+              SELECT COALESCE(MIN(CASE WHEN dc.discount_type = 'PERCENTAGE'
+                                       THEN ROUND(p.price * (100 - dc.discount_value) / 100.0)
+                                       ELSE GREATEST(p.price - dc.discount_value, 0) END), p.price) AS sale_price
+              FROM discount_campaign_products dcp JOIN discount_campaigns dc ON dc.id = dcp.campaign_id
+              WHERE dcp.product_id = p.id AND dc.is_active AND dc.start_date <= now() AND dc.end_date > now()
+            ) sp ON TRUE""";
+
     private static final String PRODUCT_COLUMNS = """
-            p.id, p.slug, p.name, p.brand, p.price, p.short_description, p.description, p.specs::text AS specs,
+            p.id, p.slug, p.name, p.brand, p.price AS original_price, sp.sale_price, p.short_description,
+            p.description, p.specs::text AS specs,
             c.name AS category_name, c.slug AS category_slug, c.path AS category_path,
             p.stock_quantity - p.reserved_quantity AS available,
             (SELECT i.image_url FROM images i WHERE i.product_id = p.id
               ORDER BY i.is_primary DESC, i.display_order, i.id LIMIT 1) AS image_url
             """;
+
+    private static final String PRODUCT_FROM = " FROM products p JOIN categories c ON c.id = p.category_id"
+            + SALE_PRICE_JOIN;
 
     private final NamedParameterJdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
@@ -96,11 +117,11 @@ public class JdbcCatalogReader implements CatalogReadPort {
             params.addValue("brand", f.brand().trim());
         }
         if (f.minPrice() != null) {
-            where.append(" AND p.price >= :minPrice");
+            where.append(" AND sp.sale_price >= :minPrice");
             params.addValue("minPrice", f.minPrice());
         }
         if (f.maxPrice() != null) {
-            where.append(" AND p.price <= :maxPrice");
+            where.append(" AND sp.sale_price <= :maxPrice");
             params.addValue("maxPrice", f.maxPrice());
         }
         if (f.inStockOnly()) {
@@ -108,16 +129,15 @@ public class JdbcCatalogReader implements CatalogReadPort {
         }
 
         String order = switch (f.sort() == null ? ProductSort.RELEVANCE : f.sort()) {
-            case PRICE_ASC -> "p.price ASC, p.id";
-            case PRICE_DESC -> "p.price DESC, p.id";
+            case PRICE_ASC -> "sp.sale_price ASC, p.id";
+            case PRICE_DESC -> "sp.sale_price DESC, p.id";
             case NEWEST -> "p.created_at DESC, p.id";
             case RELEVANCE -> score != null ? "score DESC, p.id" : "p.created_at DESC, p.id";
         };
         params.addValue("limit", Math.max(1, f.limit()));
 
         String sql = "SELECT " + PRODUCT_COLUMNS + (score != null ? ", " + score + " AS score" : "")
-                + " FROM products p JOIN categories c ON c.id = p.category_id" + join
-                + where + " ORDER BY " + order + " LIMIT :limit";
+                + PRODUCT_FROM + join + where + " ORDER BY " + order + " LIMIT :limit";
         return jdbc.query(sql, params, (rs, i) -> mapProduct(rs));
     }
 
@@ -131,9 +151,7 @@ public class JdbcCatalogReader implements CatalogReadPort {
         if (slugs == null || slugs.isEmpty()) {
             return List.of();
         }
-        String sql = "SELECT " + PRODUCT_COLUMNS
-                + " FROM products p JOIN categories c ON c.id = p.category_id"
-                + " WHERE p.is_active AND p.slug IN (:slugs)";
+        String sql = "SELECT " + PRODUCT_COLUMNS + PRODUCT_FROM + " WHERE p.is_active AND p.slug IN (:slugs)";
         List<ProductDetail> found = jdbc.query(sql, new MapSqlParameterSource("slugs", slugs),
                 (rs, i) -> mapProduct(rs));
         // Giữ thứ tự slug được hỏi
@@ -187,8 +205,7 @@ public class JdbcCatalogReader implements CatalogReadPort {
 
     @Override
     public List<ProductDetail> allActiveProducts() {
-        return jdbc.query("SELECT " + PRODUCT_COLUMNS
-                        + " FROM products p JOIN categories c ON c.id = p.category_id WHERE p.is_active ORDER BY p.id",
+        return jdbc.query("SELECT " + PRODUCT_COLUMNS + PRODUCT_FROM + " WHERE p.is_active ORDER BY p.id",
                 (rs, i) -> mapProduct(rs));
     }
 
@@ -205,18 +222,22 @@ public class JdbcCatalogReader implements CatalogReadPort {
         }
         MapSqlParameterSource params = new MapSqlParameterSource("ids", ids);
         Map<Long, List<ComboItem>> items = new LinkedHashMap<>();
+        // Giá thành phần = giá bán lẻ hiện tại (sau chiến dịch) → itemsTotal so được với giá combo
         jdbc.query("""
-                SELECT ci.combo_id, p.id, p.slug, p.name, p.price, p.stock_quantity - p.reserved_quantity AS available,
+                SELECT ci.combo_id, p.id, p.slug, p.name, sp.sale_price,
+                       p.stock_quantity - p.reserved_quantity AS available,
                        ci.quantity, p.specs::text AS specs, c.slug AS category_slug, c.path AS category_path
                 FROM combo_items ci
                 JOIN products p ON p.id = ci.product_id
                 JOIN categories c ON c.id = p.category_id
+                """ + SALE_PRICE_JOIN + """
+
                 WHERE ci.combo_id IN (:ids)
                 ORDER BY ci.combo_id, ci.id
                 """, params, rs -> {
             items.computeIfAbsent(rs.getLong("combo_id"), k -> new ArrayList<>()).add(new ComboItem(
                     rs.getLong("id"), rs.getString("slug"), rs.getString("name"), rs.getString("category_slug"),
-                    rs.getString("category_path"), rs.getBigDecimal("price").longValue(), rs.getInt("available"),
+                    rs.getString("category_path"), rs.getBigDecimal("sale_price").longValue(), rs.getInt("available"),
                     rs.getInt("quantity"), parseSpecs(rs.getString("specs"))));
         });
         Map<Long, ComboDetail> byId = new LinkedHashMap<>();
@@ -243,7 +264,8 @@ public class JdbcCatalogReader implements CatalogReadPort {
 
     private ProductDetail mapProduct(ResultSet rs) throws SQLException {
         ProductCard card = new ProductCard(rs.getLong("id"), rs.getString("slug"), rs.getString("name"),
-                rs.getString("brand"), rs.getBigDecimal("price").longValue(), rs.getString("category_name"),
+                rs.getString("brand"), rs.getBigDecimal("sale_price").longValue(),
+                rs.getBigDecimal("original_price").longValue(), rs.getString("category_name"),
                 rs.getString("category_slug"), rs.getString("category_path"), rs.getInt("available"),
                 rs.getString("image_url"), rs.getString("short_description"));
         return new ProductDetail(card, parseSpecs(rs.getString("specs")),

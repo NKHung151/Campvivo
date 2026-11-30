@@ -6,7 +6,7 @@ import { readSse } from "@/services/sseReader";
 import type { Page } from "@/types/api/common";
 import type { ChatCard, ChatConversation, ChatMessage, ChatSource, ChatStreamEvent } from "@/types/api/chatbot";
 
-/** Chatbot cho khách hàng (CUSTOMER) — docs/02-ky-thuat/api.md mục 4.12. */
+/** Chatbot cho khách hàng (CUSTOMER) — docs/02-ky-thuat/api.md mục 4.13. */
 
 const BASE = "/chatbot/conversations";
 

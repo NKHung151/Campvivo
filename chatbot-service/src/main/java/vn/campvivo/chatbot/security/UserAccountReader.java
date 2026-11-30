@@ -6,7 +6,7 @@ import org.springframework.stereotype.Repository;
 import java.util.Optional;
 
 /**
- * Đọc (chỉ đọc) thông tin cần cho xác thực từ bảng `users` của backend (D-28).
+ * Đọc (chỉ đọc) thông tin cần cho xác thực từ bảng `users` của backend (D-49).
  */
 @Repository
 public class UserAccountReader {

@@ -18,7 +18,7 @@ import vn.campvivo.chatbot.common.config.ChatbotProperties;
 import java.util.List;
 
 /**
- * Phân quyền chatbot (api.md 4.12, D-28): chat chỉ CUSTOMER, quản lý tài liệu chỉ ADMIN.
+ * Phân quyền chatbot (api.md 4.13, D-49): chat chỉ CUSTOMER, quản lý tài liệu chỉ ADMIN.
  * Khi gộp vào backend: chuyển 2 luật /api/chatbot/** và /api/admin/chatbot/** sang auth/SecurityConfig.
  */
 @Configuration

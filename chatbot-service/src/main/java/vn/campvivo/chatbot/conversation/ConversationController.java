@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Hội thoại với chatbot — api.md 4.12. Quyền CUSTOMER (SecurityConfig); userId lấy từ token, không từ request.
+ * Hội thoại với chatbot — api.md 4.13. Quyền CUSTOMER (SecurityConfig); userId lấy từ token, không từ request.
  */
 @RestController
 @RequestMapping("/api/chatbot/conversations")

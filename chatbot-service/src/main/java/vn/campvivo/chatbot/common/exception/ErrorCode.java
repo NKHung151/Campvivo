@@ -15,7 +15,7 @@ public enum ErrorCode {
     NOT_FOUND(HttpStatus.NOT_FOUND, "Không tìm thấy dữ liệu yêu cầu."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Hệ thống đang gặp sự cố. Vui lòng thử lại sau."),
 
-    // --- chatbot (api.md 4.12) ---
+    // --- chatbot (api.md 4.13) ---
     UNSUPPORTED_FILE_TYPE(HttpStatus.BAD_REQUEST, "Chỉ nhận tài liệu PDF, Word (.docx), .txt hoặc .md."),
     FILE_TOO_LARGE(HttpStatus.BAD_REQUEST, "Tài liệu vượt quá dung lượng cho phép."),
     DOCUMENT_DUPLICATE(HttpStatus.CONFLICT, "Tài liệu này đã được tải lên trước đó."),

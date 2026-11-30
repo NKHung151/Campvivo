@@ -11,13 +11,13 @@ import java.util.Objects;
 
 /**
  * Slot của mẫu nhu cầu đã đổi slug danh mục → tiền tố `categories.path` theo DB hiện tại. Slug không còn trong DB
- * thì bị bỏ qua (admin đổi danh mục) — slot không còn danh mục nào thì coi như không có hàng.
+ * thì bị bỏ qua (admin đổi danh mục; {@link TripTemplateCheck} ghi cảnh báo lúc khởi động) — slot không còn danh mục
+ * nào thì coi như không có hàng.
  */
-public record ResolvedSlot(Slot slot, List<String> paths, List<String> excludePaths, List<String> winterPaths) {
+public record ResolvedSlot(Slot slot, List<String> paths, List<String> excludePaths) {
 
     public static ResolvedSlot of(Slot slot, Map<String, CategoryNode> bySlug) {
-        return new ResolvedSlot(slot, toPaths(slot.categories(), bySlug), toPaths(slot.exclude(), bySlug),
-                toPaths(slot.winterCategories(), bySlug));
+        return new ResolvedSlot(slot, toPaths(slot.categories(), bySlug), toPaths(slot.exclude(), bySlug));
     }
 
     public String key() {
@@ -28,12 +28,19 @@ public record ResolvedSlot(Slot slot, List<String> paths, List<String> excludePa
         return slot.label();
     }
 
-    public boolean matches(String categoryPath) {
-        return startsWithAny(categoryPath, paths) && !startsWithAny(categoryPath, excludePaths);
+    /** Món (sản phẩm lẻ hoặc thành phần combo) thuộc slot: đúng danh mục và tên không có từ bị loại. */
+    public boolean matches(String categoryPath, String productName) {
+        return startsWithAny(categoryPath, paths) && !startsWithAny(categoryPath, excludePaths)
+                && !containsAny(productName, slot.excludeNameKeywords());
     }
 
-    public boolean isWinter(String categoryPath) {
-        return startsWithAny(categoryPath, winterPaths);
+    /** Đồ mùa đông theo tên (`winterKeywords`). */
+    public boolean isWinter(String productName) {
+        return containsAny(productName, slot.winterKeywords());
+    }
+
+    public boolean hasWinterKeywords() {
+        return !slot.winterKeywords().isEmpty();
     }
 
     /** "đã có lều rồi" → true với slot có alias "lều". So không dấu, không phân biệt hoa thường. */
@@ -45,11 +52,7 @@ public record ResolvedSlot(Slot slot, List<String> paths, List<String> excludePa
 
     /** Tên sản phẩm lẻ có hợp với slot không (theo `nameKeywords`; không khai báo thì luôn hợp). */
     public boolean acceptsName(String productName) {
-        if (slot.nameKeywords().isEmpty()) {
-            return true;
-        }
-        String name = normalize(productName);
-        return slot.nameKeywords().stream().map(ResolvedSlot::normalize).anyMatch(name::contains);
+        return slot.nameKeywords().isEmpty() || containsAny(productName, slot.nameKeywords());
     }
 
     static String normalize(String s) {
@@ -59,6 +62,14 @@ public record ResolvedSlot(Slot slot, List<String> paths, List<String> excludePa
         String noMarks = Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "");
         return noMarks.replace('đ', 'd').replaceAll("\\s+", " ").trim();
+    }
+
+    private static boolean containsAny(String text, List<String> keywords) {
+        if (keywords.isEmpty()) {
+            return false;
+        }
+        String t = normalize(text);
+        return keywords.stream().map(ResolvedSlot::normalize).anyMatch(k -> !k.isBlank() && t.contains(k));
     }
 
     private static boolean startsWithAny(String path, List<String> prefixes) {

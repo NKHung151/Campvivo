@@ -26,22 +26,22 @@ export function ChatLauncher() {
   };
 
   return (
-    <div className={`cv-chat${open ? " is-open" : ""}`}>
+    <div className={`cv-bot${open ? " is-open" : ""}`}>
       {open &&
         (status === "authenticated" ? (
           <ChatPanel onClose={() => setOpen(false)} />
         ) : (
-          <div className="cv-chat-panel cv-chat-guest" role="dialog" aria-label="Trợ lý Campvivo">
-            <header className="cv-chat-head">
-              <div className="cv-chat-title">
+          <div className="cv-bot-panel cv-bot-guest" role="dialog" aria-label="Trợ lý Campvivo">
+            <header className="cv-bot-head">
+              <div className="cv-bot-title">
                 <strong>Trợ lý Campvivo</strong>
                 <span>Tư vấn đồ dã ngoại, combo, chính sách</span>
               </div>
-              <button type="button" className="cv-chat-icon-btn" onClick={() => setOpen(false)} aria-label="Đóng">
+              <button type="button" className="cv-bot-icon-btn" onClick={() => setOpen(false)} aria-label="Đóng">
                 ✕
               </button>
             </header>
-            <div className="cv-chat-body cv-chat-welcome">
+            <div className="cv-bot-body cv-bot-welcome">
               <p>Đăng nhập để chat với trợ lý: tìm sản phẩm theo tầm giá, tư vấn combo theo số người và ngân sách.</p>
               <button type="button" className="cv-ui-btn cv-ui-btn--primary" onClick={goLogin}>
                 Đăng nhập
@@ -51,7 +51,7 @@ export function ChatLauncher() {
         ))}
       <button
         type="button"
-        className="cv-chat-launcher"
+        className="cv-bot-launcher"
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? "Đóng trợ lý" : "Mở trợ lý Campvivo"}
         aria-expanded={open}

@@ -52,7 +52,7 @@ public class CatalogTools {
             Chỉ trả hàng còn bán; mặc định chỉ hàng còn hàng. Giá là VND.""")
     public Object searchProducts(
             @ToolParam(description = "Mô tả món cần tìm bằng tiếng Việt, vd. 'lều 4 người chống mưa'. Có thể bỏ trống nếu chỉ lọc theo danh mục/giá.", required = false) String query,
-            @ToolParam(description = "slug danh mục lấy từ listCategories (lấy cả danh mục con), vd. 'leu-trai'", required = false) String categorySlug,
+            @ToolParam(description = "slug danh mục lấy từ listCategories (lấy cả danh mục con), vd. 'leu', 'tui-ngu'", required = false) String categorySlug,
             @ToolParam(description = "Thương hiệu, vd. 'Naturehike'", required = false) String brand,
             @ToolParam(description = "Giá thấp nhất (VND)", required = false) Long minPrice,
             @ToolParam(description = "Giá cao nhất (VND)", required = false) Long maxPrice,

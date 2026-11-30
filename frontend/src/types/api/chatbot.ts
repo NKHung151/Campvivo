@@ -1,6 +1,6 @@
 import type { ItemType, Money } from "@/types/api/common";
 
-/** Kiểu dữ liệu chatbot — khớp docs/02-ky-thuat/api.md mục 4.12 (FR-28). */
+/** Kiểu dữ liệu chatbot — khớp docs/02-ky-thuat/api.md mục 4.13 (FR-28). */
 
 export interface ChatConversation {
   id: string;
@@ -16,7 +16,10 @@ export interface ChatCard {
   id: number;
   slug: string;
   name: string;
+  /** Giá bán hiện tại (sản phẩm: sau chiến dịch, D-30). */
   price: Money;
+  /** Giá gốc khi đang giảm, null nếu không giảm. Thiếu ở tin nhắn lưu trước khi có trường này. */
+  originalPrice?: Money | null;
   primaryImageUrl: string | null;
   availableQuantity: number;
   /** Số lượng bot đề xuất mua (tư vấn chuyến đi); null nếu chỉ giới thiệu. */

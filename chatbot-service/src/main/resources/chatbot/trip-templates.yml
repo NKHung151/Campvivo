@@ -1,16 +1,20 @@
 # Mẫu nhu cầu theo loại chuyến cho tư vấn combo (FR-28, CB-18). Map vào TripTemplateProperties (app.trip.templates).
+# Slug khớp cây danh mục 2 cấp (D-38, seed backend V11__seed_category_tree_and_variants.sql).
 #
 # Mỗi "slot" là một nhóm đồ cần có:
-#   categories          slug danh mục (lấy cả danh mục con), khớp seed V3 (backend/src/main/resources/db/seed)
-#   exclude             slug danh mục con bị loại khỏi nhánh trên (vd. bỏ nhiên liệu khỏi nhánh "Bếp cắm trại")
-#   winter-categories   ưu tiên khi đi mùa đông (nếu còn hàng)
-#   required            true = bắt buộc (không đủ tiền thì báo thiếu); false = nên có (mua nếu còn ngân sách)
-#   mode                PER_PERSON: amount × số người | PER_GROUP: ceil(số người / group-size) × amount
-#                       CAPACITY: tổng sức chứa (lều) ≥ số người
-#   weight              tỷ trọng chia ngân sách giữa các slot
-#   aliases             cách khách gọi món này (để hiểu "đã có lều", "không cần ghế")
-#   name-keywords       sản phẩm lẻ đề xuất phải có một từ này trong tên (chống hàng bị gắn nhầm danh mục)
-# Danh mục đổi tên/slug ở admin thì sửa file này cho khớp.
+#   categories             slug danh mục (lấy cả danh mục con)
+#   exclude                slug danh mục con bị loại khỏi nhánh trên
+#   exclude-name-keywords  tên có một từ này thì KHÔNG thuộc slot — áp cho cả sản phẩm lẻ và thành phần combo
+#                          (vd. "Áo mưa balo" nằm trong danh mục Balo)
+#   name-keywords          sản phẩm lẻ đề xuất phải có một từ này trong tên (không áp cho thành phần combo)
+#   winter-keywords        tên có một từ này là đồ mùa đông, được ưu tiên khi đi mùa đông (nếu còn hàng)
+#   required               true = bắt buộc (không đủ tiền thì báo thiếu); false = nên có (mua nếu còn ngân sách)
+#   mode                   PER_PERSON: amount × số người | PER_GROUP: ceil(số người / group-size) × amount
+#                          CAPACITY: tổng sức chứa (lều) ≥ số người
+#   weight                 tỷ trọng chia ngân sách giữa các slot
+#   aliases                cách khách gọi món này (để hiểu "đã có lều", "không cần ghế")
+# Từ khoá so không dấu, không phân biệt hoa thường. Danh mục đổi tên/slug ở admin thì sửa file này cho khớp —
+# slug không có trong DB được ghi cảnh báo lúc chatbot khởi động (TripTemplateCheck).
 app:
   trip:
     templates:
@@ -19,7 +23,7 @@ app:
         slots:
           - key: tent
             label: Lều
-            categories: [leu-trai]
+            categories: [leu]
             required: true
             mode: CAPACITY
             weight: 30
@@ -27,9 +31,9 @@ app:
             name-keywords: [lều, tent]
           - key: sleeping-bag
             label: Túi ngủ
-            categories: [tui-ngu, do-du-lich-tui-ngu, do-leo-nui-tui-ngu]
-            exclude: [tui-ngu-tre-em]
-            winter-categories: [tui-ngu-mua-dong, tui-ngu-tui-ngu-mua-dong]
+            categories: [tui-ngu]
+            exclude-name-keywords: [trẻ em, kid]
+            winter-keywords: [mùa đông, winter]
             required: true
             mode: PER_PERSON
             weight: 20
@@ -37,7 +41,8 @@ app:
             name-keywords: [túi ngủ, sleeping bag]
           - key: light
             label: Đèn
-            categories: [den-cam-trai, den-den-pin]
+            categories: [den-trai, den-pin, den-doi-dau]
+            exclude-name-keywords: [chống muỗi, thùng giữ nhiệt]
             required: true
             mode: PER_GROUP
             group-size: 4
@@ -46,8 +51,7 @@ app:
             name-keywords: [đèn, light, lamp, lantern, torch]
           - key: stove
             label: Bếp
-            categories: [bep-cam-trai]
-            exclude: [nhien-lieu-bep-da-ngoai, phu-kien-bep-da-ngoai]
+            categories: [bep]
             required: false
             mode: PER_GROUP
             group-size: 6
@@ -55,16 +59,16 @@ app:
             aliases: [bếp, bep, bếp gas, bếp nướng]
             name-keywords: [bếp, stove, grill]
           - key: mat
-            label: Đệm / tấm trải
-            categories: [dem-chan-goi-vong]
+            label: Đệm
+            categories: [dem]
+            exclude-name-keywords: [tấm lót ngồi]
             required: false
             mode: PER_PERSON
             weight: 8
-            aliases: [đệm, dem, nệm, tấm trải, tấm lót]
+            aliases: [đệm, dem, nệm, tấm lót ngủ]
           - key: chair
             label: Ghế
-            categories: [ban-ghe-cam-trai]
-            exclude: [ban-cam-trai, gia-ke-cam-trai, giuong-cam-trai]
+            categories: [ghe]
             required: false
             mode: PER_PERSON
             weight: 6
@@ -72,7 +76,7 @@ app:
           - key: cooler
             label: Đồ giữ lạnh
             categories: [bao-quan-thuc-pham]
-            exclude: [da-gel]
+            exclude-name-keywords: [giỏ sắt, tích lạnh, túi mềm]
             required: false
             mode: PER_GROUP
             group-size: 6
@@ -91,24 +95,24 @@ app:
         slots:
           - key: chair
             label: Ghế
-            categories: [ban-ghe-cam-trai]
-            exclude: [ban-cam-trai, gia-ke-cam-trai, giuong-cam-trai]
+            categories: [ghe]
             required: true
             mode: PER_PERSON
             weight: 20
             aliases: [ghế, ghe, chair]
           - key: mat
-            label: Tấm trải
-            categories: [tam-trai-tam-lot]
+            label: Tấm lót ngồi
+            categories: [dem]
             required: true
             mode: PER_GROUP
             group-size: 4
             weight: 10
             aliases: [tấm trải, thảm, tấm lót]
+            name-keywords: [tấm lót, tấm trải, thảm]
           - key: cooler
             label: Đồ giữ lạnh
             categories: [bao-quan-thuc-pham]
-            exclude: [da-gel]
+            exclude-name-keywords: [giỏ sắt, tích lạnh, túi mềm]
             required: false
             mode: PER_GROUP
             group-size: 6
@@ -116,7 +120,7 @@ app:
             aliases: [thùng đá, túi giữ lạnh, giữ lạnh]
           - key: table
             label: Bàn
-            categories: [ban-cam-trai]
+            categories: [ban]
             required: false
             mode: PER_GROUP
             group-size: 6
@@ -124,8 +128,7 @@ app:
             aliases: [bàn, ban, table]
           - key: stove
             label: Bếp
-            categories: [bep-cam-trai]
-            exclude: [nhien-lieu-bep-da-ngoai, phu-kien-bep-da-ngoai]
+            categories: [bep]
             required: false
             mode: PER_GROUP
             group-size: 6
@@ -137,8 +140,8 @@ app:
         slots:
           - key: backpack
             label: Balo
-            categories: [balo-tui]
-            exclude: [phu-kien-balo-tui]
+            categories: [balo]
+            exclude-name-keywords: [áo mưa, raincover, rain cover, che mưa, laptop, dây rút]
             required: true
             mode: PER_PERSON
             weight: 30
@@ -146,7 +149,7 @@ app:
           - key: poles
             label: Gậy leo núi
             categories: [gay-leo-nui]
-            exclude: [phu-kien-gay-leo-nui]
+            exclude-name-keywords: [đầu chụp, spare]
             required: false
             mode: PER_PERSON
             amount: 2
@@ -154,7 +157,7 @@ app:
             aliases: [gậy, gay, gậy leo núi]
           - key: light
             label: Đèn
-            categories: [den-den-pin, den-cam-trai]
+            categories: [den-doi-dau, den-pin]
             required: false
             mode: PER_PERSON
             weight: 8
@@ -162,14 +165,16 @@ app:
             name-keywords: [đèn, light, lamp, lantern, torch]
           - key: rain
             label: Áo mưa / che mưa balo
-            categories: [phu-kien-balo-tui, ao-mua-leo-nui, ao-mua-da-ngoai]
+            categories: [ao-mua, balo]
             required: false
             mode: PER_PERSON
             weight: 8
             aliases: [áo mưa, ao mua, che mưa]
+            name-keywords: [áo mưa, áo đi mưa, raincover, rain cover, che mưa]
           - key: water
             label: Bình nước
-            categories: [do-leo-nui-dung-nuoc-loc-nuoc, dung-nuoc-loc-nuoc]
+            categories: [binh-nuoc]
+            exclude-name-keywords: [rượu]
             required: false
             mode: PER_PERSON
             weight: 6
@@ -179,15 +184,15 @@ app:
         slots:
           - key: backpack
             label: Balo
-            categories: [balo-tui]
-            exclude: [phu-kien-balo-tui]
+            categories: [balo]
+            exclude-name-keywords: [áo mưa, raincover, rain cover, che mưa, laptop, dây rút]
             required: true
             mode: PER_PERSON
             weight: 25
             aliases: [balo, ba lô, backpack]
           - key: tent
             label: Lều
-            categories: [leu-trai]
+            categories: [leu]
             required: true
             mode: CAPACITY
             weight: 25
@@ -195,9 +200,9 @@ app:
             name-keywords: [lều, tent]
           - key: sleeping-bag
             label: Túi ngủ
-            categories: [tui-ngu, do-du-lich-tui-ngu, do-leo-nui-tui-ngu]
-            exclude: [tui-ngu-tre-em]
-            winter-categories: [tui-ngu-mua-dong, tui-ngu-tui-ngu-mua-dong]
+            categories: [tui-ngu]
+            exclude-name-keywords: [trẻ em, kid]
+            winter-keywords: [mùa đông, winter]
             required: true
             mode: PER_PERSON
             weight: 20
@@ -205,7 +210,8 @@ app:
             name-keywords: [túi ngủ, sleeping bag]
           - key: light
             label: Đèn
-            categories: [den-den-pin, den-cam-trai]
+            categories: [den-doi-dau, den-pin, den-trai]
+            exclude-name-keywords: [chống muỗi, thùng giữ nhiệt]
             required: true
             mode: PER_PERSON
             weight: 6
@@ -214,7 +220,7 @@ app:
           - key: poles
             label: Gậy leo núi
             categories: [gay-leo-nui]
-            exclude: [phu-kien-gay-leo-nui]
+            exclude-name-keywords: [đầu chụp, spare]
             required: false
             mode: PER_PERSON
             amount: 2
@@ -222,21 +228,23 @@ app:
             aliases: [gậy, gay, gậy leo núi]
           - key: stove
             label: Bếp
-            categories: [bep-cam-trai]
-            exclude: [nhien-lieu-bep-da-ngoai, phu-kien-bep-da-ngoai, bep-nuong-cam-trai]
+            categories: [bep]
+            # Leo núi mang theo: bỏ bếp nướng, bếp củi, bếp đôi cồng kềnh
+            exclude-name-keywords: [nướng, củi, wood, dual fuel, 2-burner]
             required: false
             mode: PER_GROUP
             group-size: 4
             weight: 8
             aliases: [bếp, bep, bếp gas]
-            name-keywords: [bếp, stove, grill]
+            name-keywords: [bếp, stove]
           - key: rain
             label: Áo mưa / che mưa balo
-            categories: [phu-kien-balo-tui, ao-mua-leo-nui, ao-mua-da-ngoai]
+            categories: [ao-mua, balo]
             required: false
             mode: PER_PERSON
             weight: 6
             aliases: [áo mưa, ao mua, che mưa]
+            name-keywords: [áo mưa, áo đi mưa, raincover, rain cover, che mưa]
       BEACH:
         label: Đi biển / bơi lội
         slots:
@@ -256,7 +264,7 @@ app:
             aliases: [phao, phao bơi]
           - key: dry-bag
             label: Túi chống nước
-            categories: [do-chong-nuoc]
+            categories: [tui-chong-nuoc]
             required: false
             mode: PER_GROUP
             group-size: 4
@@ -264,7 +272,8 @@ app:
             aliases: [túi chống nước, túi khô, chống nước]
           - key: swimwear
             label: Đồ bơi
-            categories: [trang-phuc-boi]
+            categories: [do-boi]
+            exclude-name-keywords: [mũ bơi]
             required: false
             mode: PER_PERSON
             weight: 10

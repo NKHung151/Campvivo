@@ -31,9 +31,13 @@ public record TripTemplateProperties(Map<TripType, TripTemplate> templates) {
     /**
      * `nameKeywords`: nếu có, sản phẩm lẻ đề xuất cho slot phải có một từ khoá trong tên (chống sản phẩm bị gắn nhầm
      * danh mục). Không áp cho thành phần combo — admin đã chọn.
+     * <p>`excludeNameKeywords`: tên có một từ này thì KHÔNG thuộc slot — áp cho cả sản phẩm lẻ và thành phần combo
+     * (vd. "áo mưa balo" nằm trong danh mục Balo không được tính là balo). `winterKeywords`: tên có một từ này là đồ
+     * mùa đông (cây danh mục D-38 không còn danh mục riêng cho đồ mùa đông).
      */
     public record Slot(String key, String label, List<String> categories,
-                       @DefaultValue List<String> exclude, @DefaultValue List<String> winterCategories,
+                       @DefaultValue List<String> exclude, @DefaultValue List<String> excludeNameKeywords,
+                       @DefaultValue List<String> winterKeywords,
                        boolean required, QuantityMode mode, @DefaultValue("1") int amount,
                        @DefaultValue("4") int groupSize, @DefaultValue("10") int weight,
                        @DefaultValue List<String> aliases, @DefaultValue List<String> nameKeywords) {

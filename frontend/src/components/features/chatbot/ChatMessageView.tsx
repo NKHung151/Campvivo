@@ -19,29 +19,29 @@ export function ChatMessageView({
 }) {
   if (role === "USER") {
     return (
-      <div className="cv-chat-msg is-user">
-        <div className="cv-chat-bubble">{content}</div>
+      <div className="cv-bot-msg is-user">
+        <div className="cv-bot-bubble">{content}</div>
       </div>
     );
   }
   return (
-    <div className="cv-chat-msg is-bot">
-      <div className="cv-chat-bubble" aria-live={streaming ? "polite" : undefined}>
+    <div className="cv-bot-msg is-bot">
+      <div className="cv-bot-bubble" aria-live={streaming ? "polite" : undefined}>
         {content ? formatMessage(content) : <TypingDots />}
-        {streaming && content && <span className="cv-chat-caret" aria-hidden />}
+        {streaming && content && <span className="cv-bot-caret" aria-hidden />}
       </div>
       {cards.length > 0 && (
-        <div className="cv-chat-cards">
+        <div className="cv-bot-cards">
           {cards.map((c) => (
             <CardView key={`${c.type}-${c.id}`} card={c} />
           ))}
         </div>
       )}
       {sources.length > 0 && (
-        <div className="cv-chat-sources">
+        <div className="cv-bot-sources">
           <span>Nguồn:</span>
           {sources.map((s) => (
-            <span key={`${s.documentId}-${s.page}`} className="cv-chat-source">
+            <span key={`${s.documentId}-${s.page}`} className="cv-bot-source">
               {s.title}
               {s.page !== null ? `, tr. ${s.page}` : ""}
             </span>
@@ -55,22 +55,25 @@ export function ChatMessageView({
 function CardView({ card }: { card: ChatCard }) {
   const href = card.type === "COMBO" ? comboHref(card.slug) : productHref(card.slug);
   return (
-    <Link href={href} className="cv-chat-card">
+    <Link href={href} className="cv-bot-card">
       {card.primaryImageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={card.primaryImageUrl} alt="" loading="lazy" />
       ) : (
-        <span className="cv-chat-card-noimg" aria-hidden />
+        <span className="cv-bot-card-noimg" aria-hidden />
       )}
-      <span className="cv-chat-card-body">
-        {card.type === "COMBO" && <span className="cv-chat-card-badge">Combo</span>}
-        <span className="cv-chat-card-name">{card.name}</span>
-        <span className="cv-chat-card-price">
+      <span className="cv-bot-card-body">
+        {card.type === "COMBO" && <span className="cv-bot-card-badge">Combo</span>}
+        <span className="cv-bot-card-name">{card.name}</span>
+        <span className="cv-bot-card-price">
+          {card.originalPrice != null && card.originalPrice > card.price && (
+            <del className="cv-bot-card-old">{vnd(card.originalPrice, "đ")}</del>
+          )}
           {vnd(card.price, "đ")}
           {card.suggestedQuantity !== null && card.suggestedQuantity > 1 && <span> × {card.suggestedQuantity}</span>}
         </span>
-        {card.note && <span className="cv-chat-card-note">{card.note}</span>}
-        {card.availableQuantity <= 0 && <span className="cv-chat-card-out">Tạm hết hàng</span>}
+        {card.note && <span className="cv-bot-card-note">{card.note}</span>}
+        {card.availableQuantity <= 0 && <span className="cv-bot-card-out">Tạm hết hàng</span>}
       </span>
     </Link>
   );
@@ -78,7 +81,7 @@ function CardView({ card }: { card: ChatCard }) {
 
 function TypingDots() {
   return (
-    <span className="cv-chat-typing" aria-label="Trợ lý đang trả lời">
+    <span className="cv-bot-typing" aria-label="Trợ lý đang trả lời">
       <i />
       <i />
       <i />

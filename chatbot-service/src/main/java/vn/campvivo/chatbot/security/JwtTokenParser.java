@@ -15,7 +15,7 @@ import java.util.Date;
 /**
  * Đọc JWT do backend cấp (HS256, chung JWT_SECRET — authentication.md mục 3): sub = userId, tv = token_version.
  * Chatbot không tự cấp token. Role trong token không dùng — quyền thật lấy từ bảng users.
- * Cách làm giống {@code vn.campvivo.auth.JwtService.parse} của backend; bỏ đi khi gộp vào backend (D-28).
+ * Cách làm giống {@code vn.campvivo.auth.JwtService.parse} của backend; bỏ đi khi gộp vào backend (D-49).
  */
 @Component
 public class JwtTokenParser {

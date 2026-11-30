@@ -1,12 +1,16 @@
 # Docker
 
-`docker-compose.yml` ở root chạy PostgreSQL (và pgAdmin tuỳ chọn) cho môi trường dev local.
+`docker-compose.yml` ở root chạy cho môi trường dev local:
+- **PostgreSQL** (`campvivo-postgres`, cổng 5432).
+- **Mailpit** (`campvivo-mailpit`): hộp thư giả để nhận OTP/email khi dev. Backend gửi tới `localhost:1025`, đọc thư ở
+  http://localhost:8025. Không gửi thư ra ngoài.
 
 ```bash
-docker compose up -d
+docker compose up -d            # bật cả hai
+docker compose up -d mailpit    # chỉ bật Mailpit (nếu Postgres đã chạy)
 ```
 
-Image là `pgvector/pgvector:pg16` = PostgreSQL 16 + extension pgvector (chatbot, D-27). Test backend (Testcontainers)
+Image là `pgvector/pgvector:pg16` = PostgreSQL 16 + extension pgvector (chatbot, D-48). Test backend (Testcontainers)
 và CI dùng cùng image. Máy đã chạy `postgres:16` trước đây chỉ cần `docker compose up -d` lại (image mới, cùng bản 16
 nên volume `campvivo_pgdata` dùng tiếp được, không mất dữ liệu).
 

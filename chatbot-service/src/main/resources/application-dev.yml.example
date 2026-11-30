@@ -1,7 +1,7 @@
 # Copy thành application-dev.yml (KHÔNG commit file đã điền secret thật)
 spring:
   datasource:
-    # Cùng DB với backend (D-28). Backend phải chạy migration trước (chatbot_* có FK tới users, product_combos).
+    # Cùng DB với backend (D-49). Backend phải chạy migration trước (chatbot_* có FK tới users, product_combos).
     url: jdbc:postgresql://localhost:5432/campvivo
     username: campvivo
     password: changeme
