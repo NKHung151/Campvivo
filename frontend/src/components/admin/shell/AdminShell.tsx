@@ -95,6 +95,10 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   const current = findNavItem(pathname);
   const parentKey = findParentKey(pathname);
 
+  // Mục vừa bấm, tô ngay lúc bấm (không đợi trang mới tải xong mới đổi màu); xoá khi đường dẫn đã đổi.
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+  useEffect(() => setPendingHref(null), [pathname]);
+
   // Mục cha đang mở. Khi chuyển trang, tự mở mục cha chứa trang đó (các mục đang mở khác giữ nguyên).
   const [openKeys, setOpenKeys] = useState<string[]>(parentKey ? [parentKey] : []);
   useEffect(() => {
@@ -197,8 +201,9 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           <Menu
             theme="light"
             mode="inline"
-            selectedKeys={current ? [current.href] : []}
+            selectedKeys={pendingHref ? [pendingHref] : current ? [current.href] : []}
             items={items}
+            onClick={({ key }) => key !== pathname && setPendingHref(key)}
             // Thu gọn: antd tự hiện menu con dạng bay ra khi rê chuột, không điều khiển openKeys
             {...(collapsed ? {} : { openKeys, onOpenChange: setOpenKeys })}
           />

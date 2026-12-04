@@ -5,13 +5,23 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import dayjs, { type Dayjs } from "dayjs";
 import { Alert, Card, Col, DatePicker, Empty, Row, Segmented, Space, Spin, Statistic, Table, Tag, Tooltip, Typography } from "antd";
-import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
+import dynamic from "next/dynamic";
 import { PageHeader } from "@/components/admin/common/PageHeader";
 import { getAnalyticsSummary, getRevenueSeries, getTopItems } from "@/services/admin/adminAnalyticsService";
 import { getErrorMessage } from "@/lib/errorMessages";
 import { ORDER_STATUS, ORDER_STATUSES } from "@/lib/orderStatus";
 import { vnd } from "@/lib/format";
 import type { AnalyticsGroupBy, AnalyticsSummary, RevenuePoint, TopItem } from "@/types/api/analytics";
+
+/** Biểu đồ (recharts) tải lười: không nằm trong gói JavaScript đầu của /admin; trong lúc tải giữ khung cao 320px. */
+const RevenueChart = dynamic(() => import("@/components/admin/dashboard/RevenueChart"), {
+  ssr: false,
+  loading: () => (
+    <div className="cv-dash-center" style={{ height: 320 }}>
+      <Spin />
+    </div>
+  ),
+});
 
 const FMT = "YYYY-MM-DD";
 /** Xem theo ngày tối đa 366 ngày (backend cũng chặn). */
@@ -25,10 +35,6 @@ const PRESETS: { label: string; value: [Dayjs, Dayjs] }[] = [
   { label: "Năm nay", value: [dayjs().startOf("year"), dayjs()] },
   { label: "12 tháng qua", value: [dayjs().subtract(11, "month").startOf("month"), dayjs()] },
 ];
-
-/** 1.250.000 → "1,25tr"; 12.000 → "12k" (trục biểu đồ). */
-const shortMoney = (v: number) =>
-  v >= 1e9 ? `${+(v / 1e9).toFixed(2)}tỷ` : v >= 1e6 ? `${+(v / 1e6).toFixed(2)}tr` : v >= 1e3 ? `${Math.round(v / 1e3)}k` : `${v}`;
 
 /** "2026-10-17" → "17/10"; "2026-10" → "10/2026"; "2026" giữ nguyên. */
 const periodLabel = (p: string, g: AnalyticsGroupBy) =>
@@ -158,21 +164,7 @@ export function DashboardView() {
             ) : !hasRevenue ? (
               <Empty description="Chưa có đơn hoàn tất trong khoảng này" />
             ) : (
-              <ResponsiveContainer width="100%" height={320}>
-                <ComposedChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 12 }} minTickGap={12} />
-                  <YAxis yAxisId="money" tickFormatter={shortMoney} tick={{ fontSize: 12 }} width={60} />
-                  <YAxis yAxisId="count" orientation="right" allowDecimals={false} tick={{ fontSize: 12 }} width={36} />
-                  <ChartTooltip
-                    formatter={(v: number, name: string) => (name === "Doanh thu" ? vnd(v, " ₫") : v)}
-                    labelFormatter={(l: string) => l}
-                  />
-                  <Legend />
-                  <Bar yAxisId="money" dataKey="revenue" name="Doanh thu" fill="#2f6a3f" radius={[3, 3, 0, 0]} maxBarSize={40} />
-                  <Line yAxisId="count" dataKey="orderCount" name="Số đơn" stroke="#d48806" strokeWidth={2} dot={chartData.length <= 31} />
-                </ComposedChart>
-              </ResponsiveContainer>
+              <RevenueChart data={chartData} />
             )}
           </Card>
         </Col>
