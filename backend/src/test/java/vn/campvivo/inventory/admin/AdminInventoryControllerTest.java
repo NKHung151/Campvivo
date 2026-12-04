@@ -241,6 +241,23 @@ class AdminInventoryControllerTest {
     }
 
     @Test
+    void variantCannotGoBelowItsReservedQuantity() throws Exception {
+        long large = addSizeOption(lamp, 5);
+        // Khách đang giữ chỗ 2 cái size L (D-40) — tổng sản phẩm giữ chỗ theo
+        jdbc.update("UPDATE product_variants SET reserved_quantity = 2 WHERE id = ?", large);
+        jdbc.update("UPDATE products SET reserved_quantity = reserved_quantity + 2 WHERE id = ?", lamp);
+
+        adjust(Map.of("variantId", large, "changeQuantity", -4, "reason", "EXPORT"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_STOCK_ADJUSTMENT"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("tối đa 3")));
+        assertThat(variantStock(large)).isEqualTo(5);
+
+        adjust(Map.of("variantId", large, "changeQuantity", -3, "reason", "EXPORT")).andExpect(status().isCreated());
+        assertThat(variantStock(large)).isEqualTo(2);
+    }
+
+    @Test
     void soldUnitsAreAllocatedToVariantsWithoutTouchingProductTotal() throws Exception {
         long large = addSizeOption(lamp, 5);
         // Đơn hàng xác nhận chỉ trừ tổng sản phẩm (giỏ / đơn chưa lưu biến thể)

@@ -106,7 +106,7 @@ public class ProductVariant {
      * Biến thể duy nhất (sản phẩm không có tuỳ chọn): tồn của nó LUÔN bằng tồn sản phẩm — đơn hàng trừ thẳng tổng nên
      * không cần phân bổ.
      */
-    private boolean isOnly() {
+    public boolean isOnly() {
         return product.getVariants().size() == 1;
     }
 
