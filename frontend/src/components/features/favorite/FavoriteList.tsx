@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { GridCard } from "@/components/features/catalog/ProductCard";
+import { KnowledgeCard } from "@/components/features/blog/News";
 import { useShop } from "@/components/features/shop/ShopProvider";
 import { comboCard, toCard } from "@/lib/catalogCards";
 import { getErrorMessage } from "@/lib/errorMessages";
@@ -11,11 +12,11 @@ import type { Favorite } from "@/types/api/favorite";
 
 const PAGE_SIZE = 12;
 
-/** Bài viết chưa có tab: trang blog còn đọc dữ liệu mẫu, chưa thích được (backend đã hỗ trợ — D-47). */
-type Tab = "PRODUCT" | "COMBO";
+type Tab = "PRODUCT" | "COMBO" | "ARTICLE";
 const TABS: { id: Tab; label: string; empty: string; browse: string; browseHref: string }[] = [
   { id: "PRODUCT", label: "Sản phẩm", empty: "Chưa có sản phẩm yêu thích.", browse: "Xem sản phẩm", browseHref: "/products" },
   { id: "COMBO", label: "Combo", empty: "Chưa có combo yêu thích.", browse: "Xem combo", browseHref: "/combos" },
+  { id: "ARTICLE", label: "Bài viết", empty: "Chưa có bài viết yêu thích.", browse: "Xem bài viết", browseHref: "/guides" },
 ];
 
 /** Tab "Danh sách yêu thích" của tài khoản (FR-20): mới thích trước, "Xem thêm", bỏ thích tại chỗ. */
@@ -101,7 +102,13 @@ export function FavoriteList() {
           <div className="group_items">
             {items.map((f) => (
               <div key={f.id} className="cv-fav-item">
-                {f.type === "COMBO" ? <GridCard p={comboCard(f.item)} /> : f.type === "PRODUCT" ? <GridCard p={toCard(f.item)} /> : null}
+                {f.type === "COMBO" ? (
+                  <GridCard p={comboCard(f.item)} />
+                ) : f.type === "PRODUCT" ? (
+                  <GridCard p={toCard(f.item)} />
+                ) : (
+                  <KnowledgeCard a={f.item} />
+                )}
                 <button type="button" className="cv-fav-remove" disabled={removing === f.id} onClick={() => void remove(f)}>
                   {removing === f.id ? "Đang bỏ..." : "Bỏ yêu thích"}
                 </button>

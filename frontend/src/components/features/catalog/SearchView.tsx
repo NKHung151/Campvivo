@@ -3,16 +3,17 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { ArticleCard, ProductCard } from "@/types/shop";
+import type { ProductCard } from "@/types/shop";
+import type { ArticleSummary } from "@/types/api/catalog";
 import type { SearchSuggestion, SearchTotals } from "@/types/api/search";
-import { articleHref } from "@/lib/format";
+import { articleUrl } from "@/lib/articles";
 import { SearchCard } from "@/components/features/catalog/ProductCard";
 import { searchMore } from "@/services/searchService";
 
 type Tab = "sp" | "cb" | "bv";
 type Kind = "PRODUCT" | "COMBO";
 
-/** Số thẻ bài viết hiện mỗi lần (bài viết còn lọc phía client trên dữ liệu mẫu, chưa qua API). */
+/** Số thẻ bài viết hiện mỗi lần (bài viết lấy từ `GET /search?type=ARTICLE`, tối đa 50). */
 const ARTICLE_PAGE = 30;
 
 interface Props {
@@ -22,7 +23,8 @@ interface Props {
   combos: ProductCard[];
   /** Tổng số kết quả thật của từng loại (kể cả phần chưa tải) để tab hiện "(n)". */
   totals: SearchTotals;
-  articles: ArticleCard[];
+  /** Bài viết đã xuất bản khớp từ khoá (`GET /search?type=ARTICLE`). */
+  articles: ArticleSummary[];
   /** Từ khoá có nhưng server từ chối (ngắn hơn 2 ký tự hoặc chỉ có ký hiệu): hiện gợi ý thay vì "không có kết quả". */
   invalid: boolean;
   /** "Có phải bạn muốn tìm…?": từ khoá đã sửa lỗi gõ, chỉ có khi từ khoá gốc không ra kết quả nào. */
@@ -129,7 +131,7 @@ export function SearchView({ query, products, combos, totals, articles, invalid,
           </a>
           <a className={`headtab tabbaiviet${tab === "bv" ? " active" : ""}`} onClick={() => setTab("bv")}>
             <span />
-            Bài viết ({articles.length})
+            Bài viết ({Math.max(totals.articles, articles.length)})
           </a>
         </div>
 
@@ -145,10 +147,10 @@ export function SearchView({ query, products, combos, totals, articles, invalid,
           {articles.length ? (
             <div className="group_items">
               {articles.slice(0, bvShown).map((a) => (
-                <Link className="item article" href={articleHref(a.slug)} prefetch={false} key={a.slug}>
+                <Link className="item article" href={articleUrl(a.category, a.slug)} prefetch={false} key={a.id}>
                   <div className="wImage">
                     <span className="khungAnhCrop">
-                      <img loading="lazy" alt={a.title} width={200} src={a.img} />
+                      {a.thumbnailUrl ? <img loading="lazy" alt={a.title} width={200} src={a.thumbnailUrl} /> : <span className="cv-article-noimg" aria-hidden="true" />}
                     </span>
                   </div>
                   <h3 className="title">{a.title}</h3>

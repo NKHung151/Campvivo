@@ -6,6 +6,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.campvivo.article.Article;
+import vn.campvivo.article.ArticleCategory;
 import vn.campvivo.article.ArticleRepository;
 import vn.campvivo.article.admin.AdminArticleResponses.Detail;
 import vn.campvivo.article.admin.AdminArticleResponses.Summary;
@@ -34,7 +35,7 @@ import static vn.campvivo.catalog.ProductSpecifications.isCountQuery;
  * <ul>
  *   <li>Slug trống → tạo mới sinh từ tiêu đề (trùng thêm -2, -3…), sửa giữ slug cũ; tự nhập mà trùng → SLUG_ALREADY_EXISTS.</li>
  *   <li>Nội dung HTML được làm sạch trước khi lưu (chống XSS).</li>
- *   <li>Nháp lưu được khi còn thiếu; xuất bản bắt buộc có tóm tắt, ảnh đại diện và nội dung (400 fieldErrors).</li>
+ *   <li>Nháp lưu được khi còn thiếu; xuất bản bắt buộc có tóm tắt, ảnh đại diện (trừ trang thông tin PAGE) và nội dung.</li>
  *   <li>Ngày xuất bản gán ở lần xuất bản đầu tiên, gỡ xuống rồi đăng lại vẫn giữ.</li>
  *   <li>Tác giả = admin tạo bài (không đổi khi người khác sửa). Xoá là xoá cứng.</li>
  * </ul>
@@ -75,7 +76,7 @@ public class AdminArticleService {
     public Detail create(ArticleRequest req, Long authorId) {
         Fields f = clean(req);
         if (req.isPublished()) {
-            requireReadyToPublish(f);
+            requireReadyToPublish(f, req.category());
         }
         String slug = isBlank(req.slug()) ? uniqueSlugFrom(f.title()) : requireFreeSlug(req.slug(), null);
         OffsetDateTime now = now();
@@ -90,7 +91,7 @@ public class AdminArticleService {
         Article article = find(id);
         Fields f = clean(req);
         if (req.isPublished()) {
-            requireReadyToPublish(f);
+            requireReadyToPublish(f, req.category());
         }
         String slug = isBlank(req.slug()) ? article.getSlug() : requireFreeSlug(req.slug(), id);
         OffsetDateTime now = now();
@@ -105,7 +106,7 @@ public class AdminArticleService {
         Article article = find(id);
         if (published) {
             requireReadyToPublish(new Fields(article.getTitle(), article.getSummary(), article.getContent(),
-                    article.getThumbnailUrl()));
+                    article.getThumbnailUrl()), article.getCategory());
         }
         article.setPublished(published, now());
         return Summary.from(article);
@@ -133,12 +134,13 @@ public class AdminArticleService {
         return new Fields(req.title().trim(), blankToNull(req.summary()), content, blankToNull(req.thumbnailUrl()));
     }
 
-    private static void requireReadyToPublish(Fields f) {
+    /** Trang thông tin (PAGE) không có thẻ ảnh trên cửa hàng nên không bắt buộc ảnh đại diện (D-50). */
+    private static void requireReadyToPublish(Fields f, ArticleCategory category) {
         Map<String, String> errors = new LinkedHashMap<>();
         if (f.summary() == null) {
             errors.put("summary", "Cần nhập tóm tắt trước khi xuất bản.");
         }
-        if (f.thumbnailUrl() == null) {
+        if (f.thumbnailUrl() == null && category.isKnowledge()) {
             errors.put("thumbnailUrl", "Cần chọn ảnh đại diện trước khi xuất bản.");
         }
         if (!hasContent(f.content())) {

@@ -15,6 +15,7 @@ import vn.campvivo.common.exception.ErrorCode;
 
 /**
  * Bài viết public (FR-21a) — api.md mục 4.3. Chỉ bài đã xuất bản, mới nhất trước; bài nháp trả NOT_FOUND.
+ * Trang thông tin (PAGE — D-50) cũng đọc qua đây: danh sách `?category=PAGE`, chi tiết theo slug.
  */
 @RestController
 @RequestMapping("/api/articles")
@@ -37,7 +38,8 @@ public class ArticleController {
             @RequestParam(defaultValue = "12") @Min(value = 1, message = "Số bài mỗi trang từ 1 đến 50.")
             @Max(value = 50, message = "Số bài mỗi trang từ 1 đến 50.") int limit) {
         PageRequest pageable = PageRequest.of(page - 1, limit, NEWEST);
-        var result = category == null ? repository.findByPublishedTrue(pageable)
+        // Không lọc loại = bài kiến thức (BLOG/JOURNAL/GUIDE); trang thông tin chỉ lấy khi hỏi đúng category=PAGE (D-50)
+        var result = category == null ? repository.findByPublishedTrueAndCategoryNot(ArticleCategory.PAGE, pageable)
                 : repository.findByPublishedTrueAndCategory(category, pageable);
         return PageResponse.of(result.map(ArticleResponses.Summary::from));
     }

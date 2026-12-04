@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Shell } from "@/components/features/layout/Shell";
 import { SearchView } from "@/components/features/catalog/SearchView";
-import { comboCard, searchArticles, toCard } from "@/services/catalogService";
-import { searchAll } from "@/services/searchApi";
+import { comboCard, toCard } from "@/services/catalogService";
+import { searchAll, searchArticleResults } from "@/services/searchApi";
 
 type Props = { searchParams: { q?: string } };
 
@@ -11,12 +11,11 @@ export function generateMetadata({ searchParams }: Props): Metadata {
 }
 
 /**
- * /search?q= — sản phẩm và combo lấy từ `GET /search` (FR-07, N2-11); bài viết vẫn là dữ liệu mẫu cho tới khi trang chi tiết bài viết
- * nối API (N2-10). Từ khoá không hợp lệ (< 2 ký tự, chỉ có ký hiệu) → `searchAll` trả null và trang hiện gợi ý.
+ * /search?q= — sản phẩm, combo và bài viết (đã xuất bản) lấy từ `GET /search` (FR-07, N2-11, FR-21a). Từ khoá không hợp lệ (< 2 ký tự, chỉ có ký hiệu) → `searchAll` trả null và trang hiện gợi ý.
  */
 export default async function SearchPage({ searchParams }: Props) {
   const q = (searchParams.q ?? "").trim();
-  const result = q ? await searchAll(q) : null;
+  const [result, articles] = q ? await Promise.all([searchAll(q), searchArticleResults(q)]) : [null, []];
   const invalid = q !== "" && result === null;
   return (
     <Shell page="search" query={q}>
@@ -27,7 +26,7 @@ export default async function SearchPage({ searchParams }: Props) {
         products={result ? result.data.products.map(toCard) : []}
         combos={result ? result.data.combos.map(comboCard) : []}
         totals={result ? result.totals : { products: 0, combos: 0, articles: 0 }}
-        articles={q && !invalid ? searchArticles(q) : []}
+        articles={invalid ? [] : articles}
         invalid={invalid}
         suggestion={result?.suggestion ?? null}
       />

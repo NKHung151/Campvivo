@@ -1,15 +1,18 @@
+import { ALL_ARTICLE_CATEGORIES, ARTICLE_CATEGORY as SHARED } from "@/lib/articles";
 import type { ArticleCategory } from "@/types/api/common";
 
-/**
- * Tên hiển thị của 3 loại bài (D-16). Tên tạm theo trang cửa hàng hiện có — nhóm chốt tên mới thì chỉ cần sửa ở đây.
- */
-export const ARTICLE_CATEGORY: Record<ArticleCategory, { label: string; page: string; hint: string; color: string }> = {
-  BLOG: { label: "Blog", page: "/blog", hint: "Mẹo, kinh nghiệm đi cắm trại, leo núi, kỹ năng an toàn", color: "green" },
-  JOURNAL: { label: "Journal", page: "/journal", hint: "Hành trình, điểm đến, cung trekking, câu chuyện chuyến đi", color: "geekblue" },
-  GUIDE: { label: "Guide", page: "/guides", hint: "Hướng dẫn chọn và dùng đúng từng loại hàng", color: "gold" },
+type Label = { label: string; page: string; hint: string; color: string };
+
+/** Tên 3 loại bài cho admin — lấy từ lib/articles (dùng chung với cửa hàng). `page`: trang danh sách trên cửa hàng. */
+export const ARTICLE_CATEGORY: Record<ArticleCategory, Label> = {
+  GUIDE: { ...SHARED.GUIDE, page: SHARED.GUIDE.path },
+  BLOG: { ...SHARED.BLOG, page: SHARED.BLOG.path },
+  JOURNAL: { ...SHARED.JOURNAL, page: SHARED.JOURNAL.path },
+  PAGE: { ...SHARED.PAGE, page: SHARED.PAGE.path },
 };
 
-export const ARTICLE_CATEGORIES = Object.keys(ARTICLE_CATEGORY) as ArticleCategory[];
+/** Admin chọn được cả 4 loại (3 loại kiến thức + trang thông tin). */
+export const ARTICLE_CATEGORIES = ALL_ARTICLE_CATEGORIES;
 
 export const fmtDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
