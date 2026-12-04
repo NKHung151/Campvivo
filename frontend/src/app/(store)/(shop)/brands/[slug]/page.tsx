@@ -1,41 +1,45 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/features/layout/Shell";
-import { BrandHeader } from "@/components/features/catalog/BrandHeader";
 import { ListingView } from "@/components/features/catalog/ListingView";
 import { getBrandPage, routeSlug } from "@/services/catalogService";
 
-type Props = { params: { slug: string } };
+type Props = { params: { slug: string }; searchParams: { category?: string } };
 
-const pageOf = (raw: string) => getBrandPage(routeSlug(raw));
+const pageOf = (p: Props) => getBrandPage(routeSlug(p.params.slug), p.searchParams.category);
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const b = (await pageOf(params.slug))?.brand;
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const b = (await pageOf(props))?.brand;
   return b ? { title: `${b.name} | Campvivo` } : {};
 }
 
-export default async function BrandPage({ params }: Props) {
-  const page = await pageOf(params.slug);
+/**
+ * /brands/[slug] — sản phẩm của một hãng (tên hãng trong products.brand — D-16); `?category=<slug danh mục cấp 2>` lọc theo
+ * danh mục. Hãng không có trong DB → 404.
+ */
+export default async function BrandPage(props: Props) {
+  const page = await pageOf(props);
   if (!page) notFound();
   const b = page.brand;
   return (
     <Shell page="brand">
-      {b.header && <BrandHeader img={b.header.img} video={b.header.video} cls={b.header.cls} />}
       <ListingView
         title={b.name}
         breadcrumbs={b.breadcrumbs}
         showTitleGroup={false}
         intro={b.intro}
-        tabs={b.tabs}
         sideCats={b.sideCats}
+        sideTitle="Danh mục"
         subCats={b.subCats}
         filters={b.filters}
         guide={b.guide}
         products={page.products}
         bottomHtml={b.bottomHtml}
-        commentsKey={`brand:${b.slug}`}
         enableCompare={false}
         gridId="BrandCategory"
+        priceFilter
+        stockFilter
+        titleInBreadcrumb
       />
     </Shell>
   );

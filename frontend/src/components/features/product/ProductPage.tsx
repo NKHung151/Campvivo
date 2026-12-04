@@ -2,7 +2,7 @@
 import Link from "next/link";
 import type { ProductCard } from "@/types/shop";
 import type { ProductFull } from "@/types/product";
-import { getPdpStatic } from "@/services/catalogService";
+import { PDP_STATIC } from "@/lib/storeContent";
 import { productHref } from "@/lib/format";
 import { Breadcrumb } from "@/components/features/layout/Breadcrumb";
 import { SmartLink } from "@/components/ui/SmartLink";
@@ -13,7 +13,6 @@ import { ProductTabs } from "@/components/features/product/ProductTabs";
 import { ViewedStrip } from "@/components/features/product/ViewedStrip";
 
 export function ProductPage({ p }: { p: ProductFull }) {
-  const st = getPdpStatic();
   const related: ProductCard[] = p.related.items
     .filter((r) => r.slug)
     .map((r) => ({
@@ -37,7 +36,7 @@ export function ProductPage({ p }: { p: ProductFull }) {
         <div id="ProductDetail">
           <div className="in4onTop">
             <ProductGallery images={p.images} name={p.name} />
-            <ProductInfo p={p} st={st} />
+            <ProductInfo p={p} st={PDP_STATIC} />
           </div>
           <div className="box-product-hotDeals" />
           <div className="flx">

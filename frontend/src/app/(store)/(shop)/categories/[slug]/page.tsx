@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/features/layout/Shell";
 import { ListingView } from "@/components/features/catalog/ListingView";
-import { LandingView } from "@/components/features/catalog/LandingView";
 import { getCategoryPage, routeSlug } from "@/services/catalogService";
 
 type Props = { params: { slug: string } };
@@ -14,29 +13,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return c ? { title: `${c.name} | Campvivo` } : {};
 }
 
+/** /categories/[slug] — danh mục trong DB (slug không có → 404): danh mục con, sản phẩm, bộ lọc giá / còn hàng / hãng. */
 export default async function CategoryPage({ params }: Props) {
   const page = await pageOf(params.slug);
   if (!page) notFound();
   const c = page.category;
-  if (c.kind === "landing") {
-    return (
-      <Shell page="shop">
-        <LandingView
-          tiles={c.tiles}
-          carousels={page.carousels}
-          commentsKey={`cat:${c.slug}`}
-        />
-      </Shell>
-    );
-  }
   return (
     <Shell page="shop">
-      {c.banner && (
-        <div
-          id="CommonProductIndexHeader"
-          style={{ height: 450, background: `url(${c.banner}) no-repeat top center`, backgroundSize: "auto 100%" }}
-        />
-      )}
       <ListingView
         title={c.name}
         breadcrumbs={c.breadcrumbs}
@@ -47,11 +30,9 @@ export default async function CategoryPage({ params }: Props) {
         guide={c.guide}
         products={page.products}
         bottomHtml={c.bottomHtml}
-        commentsKey={`cat:${c.slug}`}
-        // Danh mục DB: cùng một bộ lọc, lọc theo dữ liệu thật (trang mock wetrek giữ bộ lọc mẫu)
-        priceFilter={page.fromDb}
-        stockFilter={page.fromDb}
-        titleInBreadcrumb={page.fromDb}
+        priceFilter
+        stockFilter
+        titleInBreadcrumb
       />
     </Shell>
   );

@@ -20,11 +20,13 @@ public record ItemSummary(
         int availableQuantity,
         Double averageRating,
         long reviewCount,
-        String brand
+        String brand,
+        /* Danh mục của sản phẩm (lọc theo danh mục ở trang thương hiệu); combo không có. Lấy id từ proxy, không nạp thêm. */
+        Long categoryId
 ) {
     public static ItemSummary from(Product p, String primaryImageUrl) {
         return new ItemSummary("PRODUCT", p.getId(), p.getName(), p.getSlug(), primaryImageUrl,
                 p.getPrice(), p.getSalePrice(), p.getAvailableQuantity(), p.getAverageRating(), p.getReviewCount(),
-                p.getBrand());
+                p.getBrand(), p.getCategory() == null ? null : p.getCategory().getId());
     }
 }

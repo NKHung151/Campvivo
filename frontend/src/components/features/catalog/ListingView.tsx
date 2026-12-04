@@ -8,7 +8,6 @@ import { GridCard } from "@/components/features/catalog/ProductCard";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { Breadcrumb } from "@/components/features/layout/Breadcrumb";
 import { CompareBar, useCompare } from "@/components/features/catalog/Compare";
-import { CategoryComments } from "@/components/features/catalog/CategoryComments";
 
 const SORTS = [
   { key: "", label: "Sản phẩm ưa chuộng" },
@@ -77,7 +76,6 @@ export interface ListingProps {
   bottomHtml: string | null;
   showTitleGroup?: boolean;
   tabs?: { products: string; articles: string | null } | null;
-  commentsKey: string;
   emptyText?: string;
   /** Brand pages don't show the compare widget. */
   enableCompare?: boolean;
@@ -408,7 +406,6 @@ export function ListingView(props: ListingProps) {
         <div className="cb h20" />
         {bottomHtml && <div className="motaThuonghieu" dangerouslySetInnerHTML={{ __html: bottomHtml }} />}
         <div className="cb h20" />
-        <CategoryComments storageKey={props.commentsKey} />
         <div className="cb h20" />
       </div>
       {props.enableCompare !== false && <CompareBar compare={compare} />}

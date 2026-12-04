@@ -9,7 +9,6 @@
 
 /* Ẩn theo yêu cầu user: nút Trả giá + benefits strip + sticky CTA bar */
 .pg-shop .btn-price-offer{display:none!important}
-.pg-shop .pdp-benefits{display:none!important}
 .pg-shop #pdp-sticky-bar{display:none!important}
 
 /* Ẩn avatar review (cm-avatar đè lên tên do #SubProductComments .comment specificity) */
