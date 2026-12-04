@@ -100,7 +100,7 @@ type ReturnStatus = "PENDING" | "APPROVED" | "REJECTED";   // D-41: duyệt là 
 type ReturnReason = "MISSING_ITEMS" | "WRONG_ITEM" | "DAMAGED" | "DEFECTIVE" | "EXPIRED" | "NOT_AS_DESCRIBED"
                   | "USED" | "COUNTERFEIT" | "CHANGED_MIND";
 type DiscountType = "PERCENTAGE" | "FIXED_AMOUNT";
-type ArticleCategory = "BLOG" | "JOURNAL" | "GUIDE";
+type ArticleCategory = "BLOG" | "JOURNAL" | "GUIDE" | "PAGE";  // PAGE: trang thông tin / chính sách (D-50)
 type NotificationType =                                      // D-42
   | "ORDER_STATUS" | "RETURN_STATUS" | "SUPPORT_MESSAGE"     // khách
   | "VOUCHER_NEW" | "FAVORITE_ON_SALE" | "FAVORITE_BACK_IN_STOCK"
@@ -115,6 +115,7 @@ interface ItemSummary {                                // sản phẩm hoặc co
   originalPrice: Money; price: Money;                  // price = giá sau chiến dịch (BR-6)
   availableQuantity: number; averageRating: number | null; reviewCount: number;
   brand?: string | null;                               // chỉ PRODUCT
+  categoryId?: number | null;                          // chỉ PRODUCT — lọc theo danh mục ở trang thương hiệu
 }
 ```
 
@@ -194,8 +195,8 @@ Hành vi đã hiện thực (N3-05, khớp `features.md` FR-04):
 | GET | `/search/suggestions` | Public | `q` (như `/search`: 2–100 ký tự, có chữ hoặc số), `limit` (1..10, mặc định 6) → `[{type: PRODUCT\|COMBO, name, slug, imageUrl}]` — gợi ý khi gõ ở ô tìm kiếm, chỉ sản phẩm / combo đang bán |
 | GET | `/campaigns` | Public | → `[{id, name, slug, bannerUrl, discountType, discountValue, endDate, productCount}]` chiến dịch đang hiệu lực, sắp kết thúc trước (PromoBar, trang `/promotions`); `productCount` = số sản phẩm đang bán |
 | GET | `/campaigns/{slug}` | Public | → `{id, name, slug, description, bannerUrl, discountType, discountValue, startDate, endDate, products: [ItemSummary]}` (chỉ chiến dịch đang hiệu lực, ngược lại 404) |
-| GET | `/articles` | Public | `category`, `page`, `limit` (1..50, mặc định 12) → `[ArticleSummary]` (chỉ đã xuất bản, mới nhất trước) |
-| GET | `/articles/{slug}` | Public | → `ArticleDetail`; bài nháp hoặc không có → `NOT_FOUND` |
+| GET | `/articles` | Public | `category`, `page`, `limit` (1..50, mặc định 12) → `[ArticleSummary]` (chỉ đã xuất bản, mới nhất trước). Không truyền `category` = chỉ bài kiến thức (BLOG/JOURNAL/GUIDE); trang thông tin lấy bằng `category=PAGE` (D-50) |
+| GET | `/articles/{slug}` | Public | → `ArticleDetail` (cả bài loại PAGE); bài nháp hoặc không có → `NOT_FOUND` |
 
 Hành vi đã hiện thực của `GET /search` (N2-11):
 - Phản hồi: `{success, data: {products, combos, articles}, totals: {products, combos, articles}, pagination?}`. `data` luôn có đủ ba mảng (loại không được hỏi thì rỗng, không bao giờ null). `totals` là TỔNG số kết quả của từng loại, luôn có đủ ba số (để tab hiện "(n)"). `pagination` chỉ có khi hỏi `type` và mô tả loại đó.
@@ -516,7 +517,7 @@ Hành vi đã hiện thực (N3-08):
 | PATCH | `/admin/reviews/{id}/clear-sensitive` | Staff | → `AdminReview`. `SENSITIVE` → `CLEARED` (bỏ làm mờ); trạng thái khác giữ nguyên |
 | DELETE | `/admin/reviews/{id}` | Admin | Xoá cứng → 200; khách viết lại được |
 | GET | `/admin/articles` | Admin | `?q&category&isPublished&sort&page&limit` (limit mặc định 10) → `[AdminArticleSummary]` (`{id, title, slug, summary, thumbnailUrl, category, isPublished, publishedAt, authorName, createdAt, updatedAt}`). `q`: tiêu đề, slug (gõ không dấu được). `sort`: `UPDATED_DESC` (mặc định) \| `CREATED_DESC` \| `TITLE_ASC`. Giá trị enum sai → 400 |
-| POST | `/admin/articles` | Admin | `{title, slug?, summary?, content, thumbnailUrl?, category, isPublished}` → 201 `AdminArticleDetail` (+ `content`); tác giả = admin đang đăng nhập. Slug trống → sinh từ tiêu đề (thêm `-2`… nếu trùng); tự nhập mà trùng → `SLUG_ALREADY_EXISTS`. Nội dung được làm sạch HTML. Nháp lưu được khi thiếu; `isPublished=true` mà thiếu tóm tắt / ảnh đại diện / nội dung → 400 `fieldErrors.summary\|thumbnailUrl\|content`. `publishedAt` gán ở lần xuất bản đầu, gỡ rồi đăng lại vẫn giữ |
+| POST | `/admin/articles` | Admin | `{title, slug?, summary?, content, thumbnailUrl?, category, isPublished}` → 201 `AdminArticleDetail` (+ `content`); tác giả = admin đang đăng nhập. Slug trống → sinh từ tiêu đề (thêm `-2`… nếu trùng); tự nhập mà trùng → `SLUG_ALREADY_EXISTS`. Nội dung được làm sạch HTML. Nháp lưu được khi thiếu; `isPublished=true` mà thiếu tóm tắt / ảnh đại diện (trừ loại PAGE) / nội dung → 400 `fieldErrors.summary\|thumbnailUrl\|content`. `publishedAt` gán ở lần xuất bản đầu, gỡ rồi đăng lại vẫn giữ |
 | GET/PUT/DELETE | `/admin/articles/{id}` | Admin | PUT như POST (slug trống = giữ slug cũ). DELETE xoá cứng |
 | PATCH | `/admin/articles/{id}/status` | Admin | `{isPublished}` → `AdminArticleSummary`. Đăng / gỡ nhanh từ danh sách; đăng vẫn phải đủ tóm tắt, ảnh, nội dung (400 `fieldErrors`) |
 | GET | `/admin/analytics/summary` | Admin | `?from&to` (yyyy-MM-dd, gồm cả hai đầu, giờ VN; bỏ trống = 30 ngày gần nhất; `from > to` hoặc dài hơn 10 năm → 400 `fieldErrors.from`) → `{from, to, revenue, completedOrders, ordersByStatus: {PENDING…RETURNED: số đơn đặt trong khoảng, đủ 7 trạng thái}, newCustomers}`. `revenue`/`completedOrders`: đơn COMPLETED theo `completed_at` (RETURNED không tính) |

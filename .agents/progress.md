@@ -17,6 +17,54 @@ KHÔNG sửa/xoá dòng cũ — chỉ thêm dòng mới lên đầu danh sách b
 
 ---
 
+### 2026-12-04 — Nguyen Khai Hung + Claude Code — cửa hàng chỉ dùng DB (D-50) + sửa lỗi tồn kho
+- Đã làm (nhánh `feature/storefront-fe`, CHƯA commit): plan `.agents/plans/active/storefront-db-only.md`.
+  - Backend: sửa xuất kho biến thể dưới số đang giữ chỗ (trước 500, nay 400 `INVALID_STOCK_ADJUSTMENT` + test);
+    `ItemSummary.categoryId`; V19 thêm loại bài `PAGE`; seed V20 (11 trang chính sách viết lại), V21 (dọn ảnh wetrek / link cũ
+    trong mô tả 362 sản phẩm, giữ nguyên chữ). `GET /articles` không lọc loại = chỉ bài kiến thức.
+  - Frontend: `catalogService` không còn đọc `src/mocks/` — menu (gọi API song song, "Thương hiệu" 15 hãng), trang chủ, danh
+    mục, `/products`, `/brands`, `/brands/[slug]?category=` dựng từ API; `/pages` (mới) + `/pages/[slug]` từ DB; header link
+    "Hỗ trợ & chính sách"; trang sản phẩm: 3 cam kết dẫn tới chính sách, bỏ form "nhận mã" giả; bỏ khối bình luận giả.
+    Giỏ hàng (Người 1) không sửa file.
+- Kiểm tra: backend 663/663; lint; rà 705 trang: 0 link hỏng; header 145 → 82 KB; luồng chính sách 24/24.
+- Còn dang dở / TODO tiếp theo: chưa xem bố cục bằng mắt (trang chủ mới, /pages, /brands); `services/mockContent.ts` và
+  thư mục mocks còn trong repo (giữ theo yêu cầu); commit khi được đồng ý.
+
+### 2026-12-04 — Nguyen Khai Hung + Claude Code — frontend admin: bấm menu không thấy phản hồi
+- Đã làm: thêm `app/(admin)/admin/loading.tsx` (khung chờ hiện ngay khi chuyển trang); `AdminShell` tô mục menu ngay
+  lúc bấm (`pendingHref`, xoá khi đường dẫn đổi). 20 trang admin trả 200 sau khi khởi động lại sạch.
+- Lưu ý: Turbopack (Next 14.2) đôi khi hỏng bộ đệm sau nhiều lần nạp nóng (lỗi `reading 'useContext'` trong
+  ErrorBoundary) → tắt dev, xoá `.next`, chạy lại.
+
+### 2026-12-04 — Nguyen Khai Hung + Claude Code — frontend admin: tải lười TipTap và biểu đồ
+- Đã làm: `RichTextEditor` thành vỏ `next/dynamic` (ssr: false, khung chờ cùng kích thước), bản đầy đủ ở
+  `RichTextEditorImpl.tsx` — 4 form (sản phẩm, combo, chiến dịch, bài viết) không phải sửa; biểu đồ dashboard tách ra
+  `dashboard/RevenueChart.tsx` tải lười. Build production: /admin 540 → 437 kB, form bài viết 498 → 362 kB, form
+  combo/chiến dịch giảm ~138 kB. tsc + eslint sạch; trang bài viết cửa hàng 35/35.
+- Còn dang dở / TODO tiếp theo: chưa bấm thử editor và biểu đồ trên trình duyệt.
+
+### 2026-12-04 — Nguyen Khai Hung + Claude Code — frontend: admin tải chậm ở chế độ dev
+- Đã làm: đo — API admin 0,02–0,12s; chậm do `next dev` (webpack) biên dịch 6.300+ module/trang admin lúc mở lần đầu
+  (/admin 19s, trang form 11s, ~36 MB JS chưa nén mỗi trang). Bản `next build && next start`: mọi trang admin 0,01–0,16s.
+  Thêm script `npm run dev:turbo` (`next dev --turbo`, KHÔNG đổi `dev` mặc định): /admin lần đầu ~8s, trang mới ~2s,
+  JS dev ~11 MB/trang; trang bài viết cửa hàng vẫn 35/35.
+- Còn dang dở / TODO tiếp theo: cân nhắc tải lười trình soạn TipTap và biểu đồ recharts (next/dynamic); nhóm thống nhất
+  có dùng `dev:turbo` mặc định không.
+
+### 2026-12-04 — Nguyen Khai Hung + Claude Code — article (FR-21a): trang bài viết cửa hàng nối API
+- Đã làm (nhánh `feature/storefront-fe` tách từ `feature/chatbot-rag`, CHƯA commit): `/guides`, `/blog`, `/journal`
+  (+ `/page/[n]`, `/[slug]`) đọc `GET /articles` thay mock — chỉ bài đã xuất bản; nháp, bài sai loại, trang vượt quá → 404;
+  lỗi API → thông báo thay vì trang 500. Tên loại: Hướng dẫn chọn đồ (GUIDE) / Mẹo & kinh nghiệm (BLOG) / Hành trình
+  (JOURNAL), mục chung "Kiến thức" (`lib/articles.ts`). Bỏ route `/blog/category`, `/journal/category` và cột lọc mock
+  (thay bằng thanh 3 loại + bài mới nhất); `/guides` bỏ khối HTML mock, giữ lời giới thiệu Campvivology. Menu header
+  "Kiến thức", footer đổi tên + thêm `/blog`, khối "Kiến thức outdoor" trang chủ, tab Bài viết ở `/search` lấy từ API,
+  tab Bài viết + nút tim trong yêu thích, admin "Xem trên cửa hàng". Link tới bài mẫu trong HTML mẫu (11 trang thương
+  hiệu Coleman) → link tạm `data-dead`. File JSON mock bài viết vẫn giữ. `pages.md` cập nhật.
+- Kiểm tra: `agent-lint.sh` qua; script rà link: trang bài viết 35/35, footer 14 link thật đều 200.
+- Còn dang dở / TODO tiếp theo: chưa xem bố cục bằng mắt (không có trình duyệt); trang chủ còn 13 link sản phẩm mock 404
+  và menu "Thương hiệu" có 1 link 404 (`/brands/thuong-hieu-365begin`) — dữ liệu mock home.json / menu.json, chưa sửa;
+  commit/push khi được đồng ý. DB local chuyển sang Docker pg16 cổng 5433 (Windows chặn unaccent.dll của PG18).
+
 ### 2026-11-29 — Nguyen Nhu Khanh + Claude Code — chatbot (FR-28): đồng bộ với `dev` (giai đoạn A chatbot-v2)
 - Đã làm (nhánh `feature/chatbot-rag`, merge `origin/dev` @ `e27666c`, CHƯA commit): giải 5 conflict; đổi số quyết định
   chatbot D-27/D-28 → **D-48/D-49** (trùng GHN/VNPay), mục api chatbot 4.12 → **4.13**; `trip-templates.yml` theo cây

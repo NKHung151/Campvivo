@@ -13,6 +13,29 @@ không xoá, chỉ đánh dấu "Đã bị thay thế".
 
 ---
 
+### 2026-12-04 — D-50: Trang thông tin / chính sách là bài viết loại PAGE; cửa hàng không còn đọc dữ liệu mẫu
+- **Bối cảnh:** cửa hàng còn đọc `frontend/src/mocks/` (chép wetrek) cho trang chủ, menu thương hiệu, trang thương hiệu, danh
+  mục, 11 trang chính sách `/pages/*` và khối chính sách ở trang sản phẩm / giỏ hàng. Nhóm muốn hạn chế sửa báo cáo (22 bảng).
+- **Quyết định:**
+  - KHÔNG thêm bảng/cột: trang chủ, menu, thương hiệu, danh mục, `/products` dựng hoàn toàn từ API có sẵn (chiến dịch có
+    `banner_url`, sản phẩm bán chạy, `products.brand`, cây danh mục). Mất logo hãng, banner riêng, ảnh bìa danh mục (dùng ảnh
+    sản phẩm bán chạy thay).
+  - Trang chính sách = bài viết loại mới **`PAGE`** (V19 chỉ sửa ràng buộc `CHECK` của `articles.category`; cột này vốn là phần
+    bổ sung so với báo cáo). Admin sửa ở trang Bài viết; không bắt buộc ảnh đại diện. `GET /articles` không lọc loại chỉ trả
+    bài kiến thức. Seed `V20__seed_info_pages.sql` (dev) tạo 11 trang viết lại cho Campvivo, khớp cấu hình (đổi trả 7 ngày,
+    miễn phí giao hàng từ 1.000.000đ, VNPay 15 phút).
+  - Luồng xem chính sách: link "Hỗ trợ & chính sách" trên header → trang tổng hợp `/pages`; 3 dòng cam kết ở trang sản phẩm
+    dẫn thẳng tới trang tương ứng; tìm kiếm ra trang chính sách.
+  - Seed `V21__clean_product_descriptions.sql` (dev): bỏ ảnh lấy từ wetrek.vn và link tới cấu trúc trang cũ trong mô tả sản
+    phẩm (giữ nguyên chữ).
+  - `ItemSummary` thêm `categoryId` (lọc danh mục ở trang thương hiệu). Bỏ khối "bình luận" giả (localStorage) ở trang danh
+    sách. Thư mục `mocks/` và `public/assets/pic` vẫn giữ trong repo nhưng không còn được đọc.
+- **Lý do:** dữ liệu của dự án nằm trong DB, admin sửa được; không thêm bảng ngoài báo cáo.
+- **Phương án khác đã cân nhắc:** bảng `brands`/`banners`/`static_pages` + cột ảnh danh mục (phải sửa sơ đồ lớp, CSDL, use case);
+  trang chính sách tĩnh trong code (admin không sửa được).
+
+---
+
 ## Chatbot AI (2026-10-25)
 
 Hai quyết định dưới được viết trên nhánh `feature/chatbot-rag` với số D-27/D-28; khi merge `dev` (2026-11-29) số
