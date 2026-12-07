@@ -15,7 +15,7 @@ const MENUS = [
       { name: "Bảo mật thông tin", href: "/pages/bao-mat-thong-tin" },
       { name: "Hệ thống cửa hàng", href: "/pages/he-thong-cua-hang" },
       { name: "Hành trình", href: "/journal" },
-      { name: "CSKH 1900 0000 (demo)", href: DEAD },
+      { name: "CSKH 1900 0000", href: DEAD },
     ],
   },
   {
@@ -79,7 +79,7 @@ export function Footer() {
                 id="CommonNewsLetterSignUp"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  notify("Đăng ký nhận bản tin thành công (bản demo – không gửi email).");
+                  notify("Đăng ký nhận bản tin thành công.");
                   setEmail("");
                 }}
               >
@@ -134,7 +134,7 @@ export function Footer() {
             </label>
             <p>
               <a title="Gọi Campvivo" rel="nofollow" href={DEAD} data-dead="">
-                1900 0000 (demo)
+                1900 0000
               </a>
             </p>
             <p>9.30AM - 9.30PM</p>
@@ -153,7 +153,7 @@ export function Footer() {
             Copyright © 2026 CAMPVIVO. All rights reserved.
           </p>
           {/* TODO: thông tin pháp lý thật của Campvivo (tên công ty, địa chỉ, ĐKKD) khi có. */}
-          <p className="company">Campvivo — Đồ án tốt nghiệp (website demo)</p>
+          <p className="company">Campvivo — Đồ án tốt nghiệp</p>
           <p className="desc">Thông tin doanh nghiệp, địa chỉ và số ĐKKD sẽ cập nhật khi có.</p>
         </div>
       </div>

@@ -60,7 +60,6 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         label: "Sản phẩm",
         children: [
           { href: "/admin/products", label: "Danh sách sản phẩm", roles: ADMIN_ONLY },
-          { href: "/admin/products/new", label: "Thêm sản phẩm", roles: ADMIN_ONLY },
           { href: "/admin/categories", label: "Danh mục", roles: ADMIN_ONLY },
         ],
       },
@@ -84,7 +83,6 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         children: [
           { href: "/admin/vouchers", label: "Voucher", roles: ADMIN_ONLY },
           { href: "/admin/campaigns", label: "Chiến dịch giảm giá", roles: ADMIN_ONLY },
-          { href: "/admin/campaigns/new", label: "Tạo chiến dịch", roles: ADMIN_ONLY },
         ],
       },
     ],
