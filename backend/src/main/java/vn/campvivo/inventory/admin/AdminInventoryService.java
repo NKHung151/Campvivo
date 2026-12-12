@@ -231,6 +231,13 @@ public class AdminInventoryService {
             throw new BusinessException(ErrorCode.INVALID_STOCK_ADJUSTMENT, "\"" + v.displayName() + "\" chỉ còn "
                     + v.getStockQuantity() + " — không xuất được " + (-change) + ".", null);
         }
+        // Giỏ/đơn giữ chỗ theo từng biến thể (D-40): biến thể (khi sản phẩm có nhiều biến thể) không được thấp hơn số đang
+        // giữ chỗ. Sản phẩm 1 biến thể: biến thể = tổng, kiểm tra ở tổng bên dưới.
+        if (!v.isOnly() && v.getStockQuantity() + change < v.getReservedQuantity()) {
+            throw new BusinessException(ErrorCode.INVALID_STOCK_ADJUSTMENT, "\"" + v.displayName() + "\" đang giữ chỗ "
+                    + v.getReservedQuantity() + " cho đơn hàng — chỉ xuất được tối đa "
+                    + (v.getStockQuantity() - v.getReservedQuantity()) + ".", null);
+        }
         if (p.getStockQuantity() + change < p.getReservedQuantity()) {
             throw belowReserved(p.getStockQuantity() + change, p.getReservedQuantity());
         }

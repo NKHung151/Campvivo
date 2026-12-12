@@ -100,7 +100,7 @@ type ReturnStatus = "PENDING" | "APPROVED" | "REJECTED";   // D-41: duyệt là 
 type ReturnReason = "MISSING_ITEMS" | "WRONG_ITEM" | "DAMAGED" | "DEFECTIVE" | "EXPIRED" | "NOT_AS_DESCRIBED"
                   | "USED" | "COUNTERFEIT" | "CHANGED_MIND";
 type DiscountType = "PERCENTAGE" | "FIXED_AMOUNT";
-type ArticleCategory = "BLOG" | "JOURNAL" | "GUIDE";
+type ArticleCategory = "BLOG" | "JOURNAL" | "GUIDE" | "PAGE";  // PAGE: trang thông tin / chính sách (D-50)
 type NotificationType =                                      // D-42
   | "ORDER_STATUS" | "RETURN_STATUS" | "SUPPORT_MESSAGE"     // khách
   | "VOUCHER_NEW" | "FAVORITE_ON_SALE" | "FAVORITE_BACK_IN_STOCK"
@@ -115,6 +115,7 @@ interface ItemSummary {                                // sản phẩm hoặc co
   originalPrice: Money; price: Money;                  // price = giá sau chiến dịch (BR-6)
   availableQuantity: number; averageRating: number | null; reviewCount: number;
   brand?: string | null;                               // chỉ PRODUCT
+  categoryId?: number | null;                          // chỉ PRODUCT — lọc theo danh mục ở trang thương hiệu
 }
 ```
 
@@ -194,8 +195,8 @@ Hành vi đã hiện thực (N3-05, khớp `features.md` FR-04):
 | GET | `/search/suggestions` | Public | `q` (như `/search`: 2–100 ký tự, có chữ hoặc số), `limit` (1..10, mặc định 6) → `[{type: PRODUCT\|COMBO, name, slug, imageUrl}]` — gợi ý khi gõ ở ô tìm kiếm, chỉ sản phẩm / combo đang bán |
 | GET | `/campaigns` | Public | → `[{id, name, slug, bannerUrl, discountType, discountValue, endDate, productCount}]` chiến dịch đang hiệu lực, sắp kết thúc trước (PromoBar, trang `/promotions`); `productCount` = số sản phẩm đang bán |
 | GET | `/campaigns/{slug}` | Public | → `{id, name, slug, description, bannerUrl, discountType, discountValue, startDate, endDate, products: [ItemSummary]}` (chỉ chiến dịch đang hiệu lực, ngược lại 404) |
-| GET | `/articles` | Public | `category`, `page`, `limit` (1..50, mặc định 12) → `[ArticleSummary]` (chỉ đã xuất bản, mới nhất trước) |
-| GET | `/articles/{slug}` | Public | → `ArticleDetail`; bài nháp hoặc không có → `NOT_FOUND` |
+| GET | `/articles` | Public | `category`, `page`, `limit` (1..50, mặc định 12) → `[ArticleSummary]` (chỉ đã xuất bản, mới nhất trước). Không truyền `category` = chỉ bài kiến thức (BLOG/JOURNAL/GUIDE); trang thông tin lấy bằng `category=PAGE` (D-50) |
+| GET | `/articles/{slug}` | Public | → `ArticleDetail` (cả bài loại PAGE); bài nháp hoặc không có → `NOT_FOUND` |
 
 Hành vi đã hiện thực của `GET /search` (N2-11):
 - Phản hồi: `{success, data: {products, combos, articles}, totals: {products, combos, articles}, pagination?}`. `data` luôn có đủ ba mảng (loại không được hỏi thì rỗng, không bao giờ null). `totals` là TỔNG số kết quả của từng loại, luôn có đủ ba số (để tab hiện "(n)"). `pagination` chỉ có khi hỏi `type` và mô tả loại đó.
@@ -516,7 +517,7 @@ Hành vi đã hiện thực (N3-08):
 | PATCH | `/admin/reviews/{id}/clear-sensitive` | Staff | → `AdminReview`. `SENSITIVE` → `CLEARED` (bỏ làm mờ); trạng thái khác giữ nguyên |
 | DELETE | `/admin/reviews/{id}` | Admin | Xoá cứng → 200; khách viết lại được |
 | GET | `/admin/articles` | Admin | `?q&category&isPublished&sort&page&limit` (limit mặc định 10) → `[AdminArticleSummary]` (`{id, title, slug, summary, thumbnailUrl, category, isPublished, publishedAt, authorName, createdAt, updatedAt}`). `q`: tiêu đề, slug (gõ không dấu được). `sort`: `UPDATED_DESC` (mặc định) \| `CREATED_DESC` \| `TITLE_ASC`. Giá trị enum sai → 400 |
-| POST | `/admin/articles` | Admin | `{title, slug?, summary?, content, thumbnailUrl?, category, isPublished}` → 201 `AdminArticleDetail` (+ `content`); tác giả = admin đang đăng nhập. Slug trống → sinh từ tiêu đề (thêm `-2`… nếu trùng); tự nhập mà trùng → `SLUG_ALREADY_EXISTS`. Nội dung được làm sạch HTML. Nháp lưu được khi thiếu; `isPublished=true` mà thiếu tóm tắt / ảnh đại diện / nội dung → 400 `fieldErrors.summary\|thumbnailUrl\|content`. `publishedAt` gán ở lần xuất bản đầu, gỡ rồi đăng lại vẫn giữ |
+| POST | `/admin/articles` | Admin | `{title, slug?, summary?, content, thumbnailUrl?, category, isPublished}` → 201 `AdminArticleDetail` (+ `content`); tác giả = admin đang đăng nhập. Slug trống → sinh từ tiêu đề (thêm `-2`… nếu trùng); tự nhập mà trùng → `SLUG_ALREADY_EXISTS`. Nội dung được làm sạch HTML. Nháp lưu được khi thiếu; `isPublished=true` mà thiếu tóm tắt / ảnh đại diện (trừ loại PAGE) / nội dung → 400 `fieldErrors.summary\|thumbnailUrl\|content`. `publishedAt` gán ở lần xuất bản đầu, gỡ rồi đăng lại vẫn giữ |
 | GET/PUT/DELETE | `/admin/articles/{id}` | Admin | PUT như POST (slug trống = giữ slug cũ). DELETE xoá cứng |
 | PATCH | `/admin/articles/{id}/status` | Admin | `{isPublished}` → `AdminArticleSummary`. Đăng / gỡ nhanh từ danh sách; đăng vẫn phải đủ tóm tắt, ảnh, nội dung (400 `fieldErrors`) |
 | GET | `/admin/analytics/summary` | Admin | `?from&to` (yyyy-MM-dd, gồm cả hai đầu, giờ VN; bỏ trống = 30 ngày gần nhất; `from > to` hoặc dài hơn 10 năm → 400 `fieldErrors.from`) → `{from, to, revenue, completedOrders, ordersByStatus: {PENDING…RETURNED: số đơn đặt trong khoảng, đủ 7 trạng thái}, newCustomers}`. `revenue`/`completedOrders`: đơn COMPLETED theo `completed_at` (RETURNED không tính) |
@@ -685,6 +686,77 @@ interface ShippingFee {
 }
 ```
 Lỗi: `VALIDATION_ERROR` (`fieldErrors`), `SHIPPING_GATEWAY_ERROR` (502).
+
+### 4.13 chatbot — FR-28 (D-49)
+Do `chatbot-service` phục vụ: base URL `http://localhost:8090/api` khi chạy riêng (frontend:
+`NEXT_PUBLIC_CHATBOT_API_URL`); khi gộp vào backend thì về chung `/api`. Cùng quy ước mục 1 (JWT, format thành
+công/lỗi, phân trang). Hội thoại/tài liệu không tồn tại hoặc của người khác → 404 `NOT_FOUND`.
+
+**Mã lỗi riêng của chatbot-service** (enum `ErrorCode` của chatbot-service — KHÔNG nằm trong bảng mục 2 vì
+bảng đó khớp 1-1 với enum của backend, kiểm bởi `ErrorCodeTest`). Mã chung (`VALIDATION_ERROR`, `NOT_FOUND`,
+`UNAUTHORIZED`, `FORBIDDEN`…) dùng như mục 2.
+| HTTP | errorCode | Khi nào |
+|---|---|---|
+| 400 | UNSUPPORTED_FILE_TYPE | Tài liệu không phải .pdf/.docx/.txt/.md |
+| 400 | FILE_TOO_LARGE | Tài liệu vượt `app.chatbot.knowledge.max-file-size`; `details.maxBytes` |
+| 409 | DOCUMENT_DUPLICATE | File trùng nội dung với tài liệu đã có; `details.documentId` |
+| 409 | DOCUMENT_PROCESSING | Thay file / nạp lại khi tài liệu đang `PROCESSING` |
+| 409 | CHAT_BUSY | Trợ lý đang trả lời tin trước của chính khách này (mỗi khách một lượt — D-53) |
+| 429 | CHAT_RATE_LIMITED | Gửi quá số tin cho phép; `details.retryAfterSeconds` |
+| 503 | AI_UNAVAILABLE | Không gọi được dịch vụ AI (OpenAI lỗi, hết hạn mức, chưa cấu hình key) |
+
+| Method | Path | Quyền | Body → Response |
+|---|---|---|---|
+| GET | `/chatbot/conversations` | Customer | `?page&limit` → `[ChatConversation]` của chính mình, mới cập nhật trước |
+| POST | `/chatbot/conversations` | Customer | — → 201 `ChatConversation` (rỗng, tiêu đề "Cuộc trò chuyện mới") |
+| GET | `/chatbot/conversations/{id}/messages` | Customer (chủ) | → `[ChatMessage]` cũ trước |
+| DELETE | `/chatbot/conversations/{id}` | Customer (chủ) | → 204 |
+| POST | `/chatbot/conversations/{id}/messages` | Customer (chủ) | `{content}` (1–`app.chatbot.message-max-length`) → `text/event-stream` (dưới đây). Lỗi trước khi bắt đầu trả lời (400, 404, 409, 429) trả JSON lỗi bình thường |
+| GET | `/admin/chatbot/documents` | Admin | `?q` (tiêu đề/tên file), `status`, `isActive`, `page`, `limit` → `[ChatbotDocument]` |
+| POST | `/admin/chatbot/documents` | Admin | multipart `file`, `title`, `description?` → 201 `ChatbotDocument` (`PROCESSING`; xử lý nền) |
+| GET | `/admin/chatbot/documents/{id}` | Admin | → `ChatbotDocumentDetail` (+ tối đa 20 chunk đầu) |
+| PUT | `/admin/chatbot/documents/{id}` | Admin | `{title, description?, isActive}` → `ChatbotDocument` |
+| PUT | `/admin/chatbot/documents/{id}/file` | Admin | multipart `file` → `ChatbotDocument` (`PROCESSING`, nạp lại) |
+| POST | `/admin/chatbot/documents/{id}/reindex` | Admin | → `ChatbotDocument` (`PROCESSING`) |
+| DELETE | `/admin/chatbot/documents/{id}` | Admin | → 204 (xoá cả chunk) |
+| GET | `/admin/chatbot/documents/{id}/file` | Admin | → file gốc (`Content-Disposition: attachment`) |
+| POST | `/admin/chatbot/documents/search-test` | Admin | `{question}` → `[RetrievalHit]` (không gọi LLM — để admin kiểm tra truy hồi) |
+
+**Sự kiện SSE** của `POST /chatbot/conversations/{id}/messages` (mỗi sự kiện `event: <tên>` + `data: <JSON>`). Client
+gửi `Accept: text/event-stream, application/json` (để nhận được JSON lỗi trước khi stream bắt đầu) và đọc stream bằng
+`fetch` — `EventSource` không gửi được header `Authorization`:
+| event | data | Ghi chú |
+|---|---|---|
+| `delta` | `{text}` | Một đoạn chữ của câu trả lời, nối lại theo thứ tự |
+| `cards` | `ChatCard[]` | Sản phẩm/combo bot đề xuất (lấy từ DB) |
+| `sources` | `ChatSource[]` | Tài liệu đã trích |
+| `done` | `{messageId, promptTokens, completionTokens}` | Kết thúc, tin đã lưu |
+| `error` | `{errorCode, message}` | Lỗi giữa chừng (vd. `AI_UNAVAILABLE`); không lưu câu trả lời, câu hỏi vừa gửi cũng bị xoá (D-53) |
+
+Client đóng kết nối giữa chừng (nút Dừng) → server huỷ gọi model, không lưu câu trả lời và xoá câu hỏi vừa gửi
+(D-53). Lượt lỗi / bị huỷ không tính vào giới hạn tần suất.
+
+```ts
+interface ChatConversation { id: string; title: string; createdAt: string; updatedAt: string; }
+type ChatRole = "USER" | "ASSISTANT";
+interface ChatMessage { id: number; role: ChatRole; content: string; cards: ChatCard[]; sources: ChatSource[];
+  createdAt: string; }
+interface ChatCard { type: ItemType; id: number; slug: string; name: string;
+  price: Money;                       // giá bán hiện tại — sản phẩm: sau chiến dịch (D-30), combo: comboPrice
+  originalPrice?: Money | null;       // giá gốc khi đang giảm, null nếu không (thiếu ở tin lưu trước 2026-11-29)
+  primaryImageUrl: string | null; availableQuantity: number;
+  suggestedQuantity: number | null;   // số lượng bot đề xuất mua (tư vấn chuyến đi), null nếu chỉ giới thiệu
+  note: string | null; }              // lý do ngắn, vd. "Bổ sung túi ngủ cho 2 người còn lại"
+interface ChatSource { documentId: number; title: string; page: number | null; }
+type ChatbotDocumentStatus = "PROCESSING" | "READY" | "FAILED";
+interface ChatbotDocument { id: number; title: string; description: string | null; fileName: string;
+  contentType: string; sizeBytes: number; status: ChatbotDocumentStatus; errorMessage: string | null;
+  chunkCount: number; isActive: boolean; createdAt: string; updatedAt: string; }
+interface ChatbotDocumentDetail extends ChatbotDocument {
+  chunks: { index: number; page: number | null; content: string }[]; }
+interface RetrievalHit { documentId: number; title: string; page: number | null; content: string;
+  score: number; }   // 0..1, cao = giống hơn; chỉ gồm tài liệu đang bật và READY
+```
 
 ## 5. Ánh xạ sang frontend
 - Mỗi nhóm endpoint ↔ `frontend/src/services/<module>Service.ts` (auth, user, catalog, cart, order,

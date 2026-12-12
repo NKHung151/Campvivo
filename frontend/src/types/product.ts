@@ -73,9 +73,8 @@ export interface ProductFull {
   related: { title: string; items: RelatedItem[] };
 }
 
+/** Khối cố định ở trang sản phẩm (lib/storeContent.ts): 3 cam kết + popup tóm tắt chính sách mua hàng. */
 export interface PdpStatic {
-  voucherHtml: string;
-  voucherImg: string;
   benefitsHtml: string;
   policyHtml: string;
 }

@@ -5,12 +5,13 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, App, Button, Card, Dropdown, Empty, Image, Input, Segmented, Select, Space, Table, Tag, Tooltip, Typography } from "antd";
 import type { TableProps } from "antd";
-import { ClearOutlined, CloudUploadOutlined, DeleteOutlined, EditOutlined, MoreOutlined, PlusOutlined, ReloadOutlined, StopOutlined } from "@ant-design/icons";
+import { ClearOutlined, CloudUploadOutlined, DeleteOutlined, EditOutlined, ExportOutlined, MoreOutlined, PlusOutlined, ReloadOutlined, StopOutlined } from "@ant-design/icons";
 import { PageHeader } from "@/components/admin/common/PageHeader";
 import { ApiError } from "@/services/apiError";
 import { getErrorMessage } from "@/lib/errorMessages";
 import { changeArticleStatus, deleteArticle, listArticles } from "@/services/admin/adminArticleService";
 import { ARTICLE_CATEGORIES, ARTICLE_CATEGORY, fmtDate, fmtDateTime } from "@/components/admin/article/articleLabels";
+import { articleUrl } from "@/lib/articles";
 import type { ArticleCategory, Pagination } from "@/types/api/common";
 import type { AdminArticleSort, AdminArticleSummary } from "@/types/api/article";
 
@@ -210,6 +211,18 @@ export function ArticleListView() {
           menu={{
             items: [
               { key: "edit", icon: <EditOutlined />, label: <Link href={`/admin/articles/${a.id}`}>Sửa</Link> },
+              {
+                key: "view",
+                icon: <ExportOutlined />,
+                disabled: !a.isPublished,
+                label: (
+                  <Tooltip title={a.isPublished ? undefined : "Bài nháp chưa hiện trên cửa hàng"}>
+                    <a href={articleUrl(a.category, a.slug)} target="_blank" rel="noreferrer">
+                      Xem trên cửa hàng
+                    </a>
+                  </Tooltip>
+                ),
+              },
               a.isPublished
                 ? { key: "unpublish", icon: <StopOutlined />, label: "Gỡ xuống nháp", onClick: () => toggle(a) }
                 : { key: "publish", icon: <CloudUploadOutlined />, label: "Đăng bài", onClick: () => toggle(a) },

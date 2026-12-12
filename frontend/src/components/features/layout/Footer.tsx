@@ -14,8 +14,8 @@ const MENUS = [
       { name: "Điều khoản và điều kiện", href: "/pages/dieu-khoan-va-quy-dinh-chung" },
       { name: "Bảo mật thông tin", href: "/pages/bao-mat-thong-tin" },
       { name: "Hệ thống cửa hàng", href: "/pages/he-thong-cua-hang" },
-      { name: "Outdoor Journal", href: "/journal" },
-      { name: "CSKH 1900 0000 (demo)", href: DEAD },
+      { name: "Hành trình", href: "/journal" },
+      { name: "CSKH 1900 0000", href: DEAD },
     ],
   },
   {
@@ -26,8 +26,10 @@ const MENUS = [
       { name: "Chính sách đổi trả hàng", href: "/pages/chinh-sach-doi-tra-hang-tai-campvivo-vn" },
       { name: "Giao và nhận hàng", href: "/pages/giao-va-nhan-hang-campvivo-vn" },
       { name: "Chính sách thanh toán", href: "/pages/chinh-sach-thanh-toan" },
-      { name: "Kinh nghiệm outdoor ", href: "/guides" },
+      { name: "Hướng dẫn chọn đồ", href: "/guides" },
+      { name: "Mẹo & kinh nghiệm", href: "/blog" },
       { name: "Câu hỏi thường gặp", href: "/pages/cac-cau-hoi-thuong-gap-tai-campvivo-vn" },
+      { name: "Tất cả chính sách »", href: "/pages" },
     ],
   },
   {
@@ -77,7 +79,7 @@ export function Footer() {
                 id="CommonNewsLetterSignUp"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  notify("Đăng ký nhận bản tin thành công (bản demo – không gửi email).");
+                  notify("Đăng ký nhận bản tin thành công.");
                   setEmail("");
                 }}
               >
@@ -132,7 +134,7 @@ export function Footer() {
             </label>
             <p>
               <a title="Gọi Campvivo" rel="nofollow" href={DEAD} data-dead="">
-                1900 0000 (demo)
+                1900 0000
               </a>
             </p>
             <p>9.30AM - 9.30PM</p>
@@ -151,7 +153,7 @@ export function Footer() {
             Copyright © 2026 CAMPVIVO. All rights reserved.
           </p>
           {/* TODO: thông tin pháp lý thật của Campvivo (tên công ty, địa chỉ, ĐKKD) khi có. */}
-          <p className="company">Campvivo — Đồ án tốt nghiệp (website demo)</p>
+          <p className="company">Campvivo — Đồ án tốt nghiệp</p>
           <p className="desc">Thông tin doanh nghiệp, địa chỉ và số ĐKKD sẽ cập nhật khi có.</p>
         </div>
       </div>

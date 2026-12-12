@@ -17,6 +17,77 @@ KHÔNG sửa/xoá dòng cũ — chỉ thêm dòng mới lên đầu danh sách b
 
 ---
 
+### 2026-12-12 — Nguyen Nhu Khanh + Claude Code — chatbot giai đoạn B (chất lượng trả lời / tư vấn)
+- Đã làm (nhánh `feature/chatbot-quality` từ `origin/feature/storefront-fe` @57e01f3, CHƯA commit — người dùng tự
+  commit khi xong B): B1 tìm "đắt/rẻ/mới nhất trong loại" lọc liên quan trước (D-51); B2 `productStats`,
+  `activePromotions`, đánh giá / bán chạy, tiết kiệm combo; B4 tư vấn nhiều bộ combo / ghép 2 combo, 3 phương án (D-52);
+  B5 tin lỗi/huỷ không lưu, `CHAT_BUSY`, khôi phục tài liệu PROCESSING, giữ bản cũ khi nạp lại lỗi, lịch sử kèm sản
+  phẩm đã gợi ý (D-53); B7 chia đoạn có overlap ~100 token + tiêu đề khi embed; B3 lọc thông số người / trọng lượng /
+  dung tích / nhiệt độ lúc hỏi + sort LIGHTEST (D-54); B6 eval OpenAI thật 51/55 → **55/55** (hai lượt cuối), sửa prompt,
+  mô tả tool, thông báo tool, combo phủ ≥ 2 loại đồ. agent-lint xanh; agent-test: backend + chatbot xanh, `next build`
+  lỗi EPERM do dev server frontend đang giữ `.next` (tsc sạch) — chạy lại khi tắt dev server.
+- Còn dang dở / TODO tiếp theo: commit + PR; báo cáo cập nhật theo bảng "Ảnh hưởng tới báo cáo" trong plan; DB local:
+  "Nạp lại" tài liệu cũ để có overlap; chiến dịch giảm giá seed đã hết hạn nên "đang giảm giá gì" trả "không có".
+- Plan liên quan: .agents/plans/active/chatbot-v2.md
+
+### 2026-12-04 — Nguyen Khai Hung + Claude Code — cửa hàng chỉ dùng DB (D-50) + sửa lỗi tồn kho
+- Đã làm (nhánh `feature/storefront-fe`, CHƯA commit): plan `.agents/plans/active/storefront-db-only.md`.
+  - Backend: sửa xuất kho biến thể dưới số đang giữ chỗ (trước 500, nay 400 `INVALID_STOCK_ADJUSTMENT` + test);
+    `ItemSummary.categoryId`; V19 thêm loại bài `PAGE`; seed V20 (11 trang chính sách viết lại), V21 (dọn ảnh wetrek / link cũ
+    trong mô tả 362 sản phẩm, giữ nguyên chữ). `GET /articles` không lọc loại = chỉ bài kiến thức.
+  - Frontend: `catalogService` không còn đọc `src/mocks/` — menu (gọi API song song, "Thương hiệu" 15 hãng), trang chủ, danh
+    mục, `/products`, `/brands`, `/brands/[slug]?category=` dựng từ API; `/pages` (mới) + `/pages/[slug]` từ DB; header link
+    "Hỗ trợ & chính sách"; trang sản phẩm: 3 cam kết dẫn tới chính sách, bỏ form "nhận mã" giả; bỏ khối bình luận giả.
+    Giỏ hàng (Người 1) không sửa file.
+- Kiểm tra: backend 663/663; lint; rà 705 trang: 0 link hỏng; header 145 → 82 KB; luồng chính sách 24/24.
+- Còn dang dở / TODO tiếp theo: chưa xem bố cục bằng mắt (trang chủ mới, /pages, /brands); `services/mockContent.ts` và
+  thư mục mocks còn trong repo (giữ theo yêu cầu); commit khi được đồng ý.
+
+### 2026-12-04 — Nguyen Khai Hung + Claude Code — frontend admin: bấm menu không thấy phản hồi
+- Đã làm: thêm `app/(admin)/admin/loading.tsx` (khung chờ hiện ngay khi chuyển trang); `AdminShell` tô mục menu ngay
+  lúc bấm (`pendingHref`, xoá khi đường dẫn đổi). 20 trang admin trả 200 sau khi khởi động lại sạch.
+- Lưu ý: Turbopack (Next 14.2) đôi khi hỏng bộ đệm sau nhiều lần nạp nóng (lỗi `reading 'useContext'` trong
+  ErrorBoundary) → tắt dev, xoá `.next`, chạy lại.
+
+### 2026-12-04 — Nguyen Khai Hung + Claude Code — frontend admin: tải lười TipTap và biểu đồ
+- Đã làm: `RichTextEditor` thành vỏ `next/dynamic` (ssr: false, khung chờ cùng kích thước), bản đầy đủ ở
+  `RichTextEditorImpl.tsx` — 4 form (sản phẩm, combo, chiến dịch, bài viết) không phải sửa; biểu đồ dashboard tách ra
+  `dashboard/RevenueChart.tsx` tải lười. Build production: /admin 540 → 437 kB, form bài viết 498 → 362 kB, form
+  combo/chiến dịch giảm ~138 kB. tsc + eslint sạch; trang bài viết cửa hàng 35/35.
+- Còn dang dở / TODO tiếp theo: chưa bấm thử editor và biểu đồ trên trình duyệt.
+
+### 2026-12-04 — Nguyen Khai Hung + Claude Code — frontend: admin tải chậm ở chế độ dev
+- Đã làm: đo — API admin 0,02–0,12s; chậm do `next dev` (webpack) biên dịch 6.300+ module/trang admin lúc mở lần đầu
+  (/admin 19s, trang form 11s, ~36 MB JS chưa nén mỗi trang). Bản `next build && next start`: mọi trang admin 0,01–0,16s.
+  Thêm script `npm run dev:turbo` (`next dev --turbo`, KHÔNG đổi `dev` mặc định): /admin lần đầu ~8s, trang mới ~2s,
+  JS dev ~11 MB/trang; trang bài viết cửa hàng vẫn 35/35.
+- Còn dang dở / TODO tiếp theo: cân nhắc tải lười trình soạn TipTap và biểu đồ recharts (next/dynamic); nhóm thống nhất
+  có dùng `dev:turbo` mặc định không.
+
+### 2026-12-04 — Nguyen Khai Hung + Claude Code — article (FR-21a): trang bài viết cửa hàng nối API
+- Đã làm (nhánh `feature/storefront-fe` tách từ `feature/chatbot-rag`, CHƯA commit): `/guides`, `/blog`, `/journal`
+  (+ `/page/[n]`, `/[slug]`) đọc `GET /articles` thay mock — chỉ bài đã xuất bản; nháp, bài sai loại, trang vượt quá → 404;
+  lỗi API → thông báo thay vì trang 500. Tên loại: Hướng dẫn chọn đồ (GUIDE) / Mẹo & kinh nghiệm (BLOG) / Hành trình
+  (JOURNAL), mục chung "Kiến thức" (`lib/articles.ts`). Bỏ route `/blog/category`, `/journal/category` và cột lọc mock
+  (thay bằng thanh 3 loại + bài mới nhất); `/guides` bỏ khối HTML mock, giữ lời giới thiệu Campvivology. Menu header
+  "Kiến thức", footer đổi tên + thêm `/blog`, khối "Kiến thức outdoor" trang chủ, tab Bài viết ở `/search` lấy từ API,
+  tab Bài viết + nút tim trong yêu thích, admin "Xem trên cửa hàng". Link tới bài mẫu trong HTML mẫu (11 trang thương
+  hiệu Coleman) → link tạm `data-dead`. File JSON mock bài viết vẫn giữ. `pages.md` cập nhật.
+- Kiểm tra: `agent-lint.sh` qua; script rà link: trang bài viết 35/35, footer 14 link thật đều 200.
+- Còn dang dở / TODO tiếp theo: chưa xem bố cục bằng mắt (không có trình duyệt); trang chủ còn 13 link sản phẩm mock 404
+  và menu "Thương hiệu" có 1 link 404 (`/brands/thuong-hieu-365begin`) — dữ liệu mock home.json / menu.json, chưa sửa;
+  commit/push khi được đồng ý. DB local chuyển sang Docker pg16 cổng 5433 (Windows chặn unaccent.dll của PG18).
+
+### 2026-11-29 — Nguyen Nhu Khanh + Claude Code — chatbot (FR-28): đồng bộ với `dev` (giai đoạn A chatbot-v2)
+- Đã làm (nhánh `feature/chatbot-rag`, merge `origin/dev` @ `e27666c`, CHƯA commit): giải 5 conflict; đổi số quyết định
+  chatbot D-27/D-28 → **D-48/D-49** (trùng GHN/VNPay), mục api chatbot 4.12 → **4.13**; `trip-templates.yml` theo cây
+  danh mục 2 cấp (27/34 slug cũ không còn) + loại theo từ khoá tên + đồ mùa đông theo tên + cảnh báo slug sai lúc khởi
+  động; giá sản phẩm của chatbot = giá sau chiến dịch (D-30), thẻ có giá gốc gạch ngang. Boot 3.5.16 trên code dev:
+  backend 661/661 test.
+- Còn dang dở / TODO tiếp theo: commit/push khi được đồng ý; chạy thử với OpenAI key thật; giai đoạn B (câu đắt/rẻ nhất,
+  thống kê, combo nhiều bộ, lỗi luồng chat).
+- Plan liên quan: `.agents/plans/active/chatbot-v2.md`
+
 ### 2026-11-27 — Người 4 — notification Phần 9 (QA)
 - Đã làm (chưa commit): `NotificationRealtimeIntegrationTest` 4 test (STOMP thật: CREATED / UPDATED / RESOLVED, người xử lý không
   nhận lại); cả bộ backend 661 xanh. Kịch bản E2E trên stack local (khách + admin + staff seed, chat → SUPPORT_NEW → RESOLVED →
@@ -464,6 +535,22 @@ KHÔNG sửa/xoá dòng cũ — chỉ thêm dòng mới lên đầu danh sách b
   - Chưa thử trên trình duyệt (người dùng test theo checklist).
   - Phần 2: F-08 migration + giỏ/đơn hàng API + VNPay (`handlePaymentResult` cho Return URL + IPN) + tạo vận đơn GHN. Phần 3: quản lý đơn.
 - Plan liên quan: `.agents/plans/active/order-payment-shipping.md`
+
+### 2026-10-25 — Nguyen Nhu Khanh + Claude Code — chatbot AI (FR-28), backend nền, frontend
+- Đã làm (nhánh `feature/chatbot-rag`, CHƯA commit/push):
+  - Nền backend: sửa lỗi time zone `Asia/Saigon` trong code; Spring Boot 3.3.0 → 3.5.16, springdoc 2.8.17 (D-27); image
+    `pgvector/pgvector:pg16` ở compose/Testcontainers/CI. Backend 123/123 test.
+  - `chatbot-service/` (Spring AI 1.1.8, cổng 8090, chung DB, D-28): JWT chung, chỉ CUSTOMER chat/ADMIN quản lý tài liệu;
+    tool tìm sản phẩm/combo/tư vấn chuyến đi/tra tài liệu (không text-to-SQL); combo đánh giá lúc hỏi + mua thêm trong
+    ngân sách; tài liệu PDF/DOCX/MD/TXT nạp nền + truy hồi pgvector; hội thoại SSE, giới hạn tần suất. 48/48 test.
+  - Frontend: trang `/admin/chatbot/documents` (+ chi tiết, hỏi thử), widget chat storefront (`components/features/chatbot`).
+  - Docs: D-27, D-28, database 3.24, api 4.12, pages, features FR-28, architecture, tech-stack, troubleshooting.
+- Còn dang dở / TODO tiếp theo:
+  - Chạy thử với OpenAI key thật + `node chatbot-service/eval/run-eval.mjs`; nạp `chatbot-service/sample-docs/`.
+  - Nhóm duyệt Giai đoạn 0 (đổi Boot/image ảnh hưởng mọi người) rồi commit/PR; CB-30 gộp vào backend sau.
+  - Lỗi có sẵn ngoài phạm vi: `npm run build` lỗi prerender do `services/serverApi.ts`; surefire backend không chạy `*IT`;
+    seed V3 có sản phẩm gắn nhầm danh mục.
+- Plan liên quan: `.agents/plans/active/chatbot-rag.md`
 
 ### 2026-10-24 — Người 3 — docs/config (hướng dẫn chạy local để đăng nhập được)
 - Đã làm: nhánh `docs/local-dev-setup`. `application-dev.yml.example` đổi mặc định `ddl-auto: validate` → `none` (kèm chú thích

@@ -1,14 +1,9 @@
 import type { Metadata } from "next";
-import { Shell } from "@/components/features/layout/Shell";
-import { ArticleList } from "@/components/features/blog/News";
-import { getArticleFilters, getArticleIndex } from "@/services/catalogService";
+import { ArticleListPage, listMetadata } from "@/components/features/blog/articlePages";
 
-export const metadata: Metadata = { title: "Kinh nghiệm outdoor | Campvivo" };
+export const metadata: Metadata = listMetadata("BLOG");
 
-export default function BlogPage() {
-  return (
-    <Shell page="news">
-      <ArticleList title="Kinh nghiệm outdoor" articles={getArticleIndex()} page={1} filters={getArticleFilters()} basePath="/blog" />
-    </Shell>
-  );
+/** /blog — danh sách bài Mẹo & kinh nghiệm (FR-21a). */
+export default function Page() {
+  return <ArticleListPage category="BLOG" page={1} />;
 }

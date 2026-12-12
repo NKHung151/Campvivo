@@ -24,6 +24,8 @@ export interface ItemSummary {
   reviewCount: number;
   /** Chỉ có với PRODUCT. */
   brand?: string | null;
+  /** Danh mục của sản phẩm (chỉ PRODUCT) — lọc theo danh mục ở trang thương hiệu. */
+  categoryId?: number | null;
 }
 
 export interface CategoryRef {

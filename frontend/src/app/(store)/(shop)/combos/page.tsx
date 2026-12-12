@@ -26,7 +26,6 @@ export default async function CombosPage({ searchParams }: Props) {
         guide={null}
         products={page.products}
         bottomHtml={null}
-        commentsKey="combos"
         emptyText="Chưa có combo nào đang bán."
         enableCompare={false}
       />

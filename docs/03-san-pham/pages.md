@@ -6,22 +6,22 @@ nguồn dữ liệu (`docs/02-ky-thuat/api.md`). Trạng thái: ✅ đã có UI 
 ## Public (Guest trở lên) — nhóm `src/app/(store)/(shop)/`
 | Route | Trang | API | Trạng thái |
 |---|---|---|---|
-| `/` | Trang chủ: sản phẩm mới, combo, chiến dịch, bài viết | `/products`, `/combos`, `/articles` | ✅ |
-| `/products` | Tất cả sản phẩm: lọc danh mục/thương hiệu/khoảng giá, sắp xếp, phân trang | `GET /products` | ✅ |
+| `/` | Trang chủ, toàn bộ từ DB: banner chiến dịch đang chạy (chưa có thì khối giới thiệu với ảnh sản phẩm bán chạy), tên các hãng, Flash sale (đang giảm giá), dải "Hàng mới về" + mỗi nhóm danh mục cấp 1, ô danh mục nổi bật, bài viết mới | `/campaigns`, `/products`, `/products/best-sellers`, `/brands`, `/categories`, `/articles` | ✅ |
+| `/products` | Ô các nhóm danh mục cấp 1 (ảnh = sản phẩm bán chạy) + một dải sản phẩm mỗi nhóm | `GET /categories`, `/products/best-sellers`, `/products` | ✅ |
 | `/products/[slug]` | Chi tiết sản phẩm: ảnh, giá (gốc + sau chiến dịch), tồn kho khả dụng, thêm giỏ, yêu thích, đánh giá (điểm TB + phân bố sao, lọc theo sao, "Xem thêm", nội dung bị làm mờ kèm nút "Hiển thị", khối "Đánh giá của bạn" viết/sửa/xoá — FR-18), gợi ý mua kèm | `/products/{slug}`, `/products/{id}/reviews[/summary]`, `/reviews/mine`, `/reviews/eligibility`, `/products/{id}/recommendations`, `/users/me/favorites/ids`, `POST\|DELETE /favorites` | ✅ (yêu thích dùng API thật — chưa đăng nhập → /login, nhân viên → thông báo; đánh giá dùng API thật — đầu trang "Xem N đánh giá" / "Chưa có đánh giá"; khối "Đánh giá của bạn" theo người xem: Guest → đăng nhập, khách chưa nhận hàng → thông báo, nhân viên chỉ xem; đã bỏ mock `localStorage`. Gợi ý mua kèm chưa có) |
 | `/categories/[slug]` | Sản phẩm theo danh mục (gồm danh mục con), bộ lọc, sắp xếp | `GET /products?category=` | ✅ |
-| `/categories/san-pham-moi` | Hàng mới về — slug đặc biệt, không phải danh mục DB | `GET /products?sortBy=newest` | ✅ |
 | `/combos?category=` | Danh sách combo, lọc theo danh mục cấp 1; giá gạch = tổng giá lẻ. Mục "Combo" trên menu chính | `GET /combos` | ✅ |
 | `/combos/[slug]` | Chi tiết combo: thành phần, giá combo, tồn kho, thêm giỏ, yêu thích, đánh giá (giống trang sản phẩm), gợi ý | `/combos/{slug}`, `/combos/{id}/reviews[/summary]`, `/reviews/mine`, `/reviews/eligibility`, `/combos/{id}/recommendations`, `/users/me/favorites/ids`, `POST\|DELETE /favorites` | 🟡 (đã có ảnh, giá/tiết kiệm, tồn kho, danh sách món, mô tả, chọn số lượng + Mua ngay/Thêm vào giỏ, yêu thích, đánh giá (sao ở đầu trang + khối đánh giá dùng chung với trang sản phẩm); chưa có gợi ý) |
-| `/brands`, `/brands/[slug]` | Thương hiệu (từ `products.brand`, slug = slugify(brand)) | `GET /brands`, `GET /products?brand=` | ✅ |
+| `/brands`, `/brands/[slug]` | Thương hiệu (từ `products.brand`, slug = slugify(brand), không có logo — D-16). Trang hãng lọc theo danh mục cấp 2 bằng `?category=<slug>`; các trang ghép cũ kiểu `/brands/tui-ngu-coleman` → 404 | `GET /brands`, `GET /products?brand=` (`ItemSummary.categoryId`) | ✅ |
 | `/search?q=` | Kết quả tìm kiếm: tab Sản phẩm (n) / Combo (n) / Bài viết (n). ✅ Sản phẩm và combo lấy từ `GET /search`, "Xem thêm" tải trang kế tiếp thật (24 mỗi lần, qua route `/api/search`); gõ không dấu được; từ khoá dưới 2 ký tự hoặc chỉ có ký hiệu hiện gợi ý thay vì báo lỗi. Tab Bài viết vẫn là dữ liệu mẫu cho tới khi trang chi tiết bài viết nối API (N2-10). Không có kết quả mà từ khoá gõ sai thì hiện "Có phải bạn muốn tìm …?" kèm liên kết. **Ô tìm kiếm ở header** có gợi ý khi gõ (từ 2 ký tự, chờ 250 ms sau khi ngừng gõ): danh sách sản phẩm / combo, mũi tên lên xuống + Enter để chọn, Esc hoặc bấm ra ngoài để đóng, dòng cuối "Xem tất cả kết quả" | `GET /search`, `GET /search/suggestions` | ✅ (bài viết: mẫu) |
 | `/promotions` | Khuyến mãi (mục "Khuyến mãi" trên menu chính, "Xem tất cả" của khối Flash sale): mọi sản phẩm đang giảm giá — gộp các chiến dịch, mỗi sản phẩm lấy mức giảm lớn nhất; lọc thương hiệu, khoảng giá, sắp xếp, phân trang; cột trái liệt kê các chiến dịch đang chạy | `GET /products?onSale=true`, `GET /campaigns` | ✅ |
 | `/promotions/[slug]` | Trang chiến dịch giảm giá: banner, tên, thời gian kết thúc, mô tả, lưới sản phẩm (giá sau giảm + giá gốc + % giảm). Chưa bắt đầu/đã kết thúc/tắt → 404 | `GET /campaigns/{slug}` | ✅ (API thật) |
-| `/blog`, `/blog/page/[n]`, `/blog/[slug]` | Bài viết `category = BLOG` | `GET /articles?category=BLOG`, `/articles/{slug}` | ✅ |
-| `/journal`, `/journal/page/[n]`, `/journal/[slug]` | Outdoor Journal `category = JOURNAL` | `GET /articles?category=JOURNAL` | ✅ |
-| `/guides` | Kiến thức outdoor `category = GUIDE` | `GET /articles?category=GUIDE` | ✅ |
-| `/blog/category/[slug]`, `/journal/category/[slug]` | Danh mục con của bài viết | **Không có nguồn dữ liệu** — schema chỉ có `articles.category` (3 giá trị). Bỏ route khi nối API, trừ khi nhóm quyết định bổ sung | ✅ (mock) |
-| `/pages/[slug]` | Trang tĩnh: giới thiệu, chính sách (đổi trả, vận chuyển, bảo mật) | Nội dung tĩnh trong frontend, không có API | ✅ |
+| `/guides`, `/guides/page/[n]`, `/guides/[slug]` | **Hướng dẫn chọn đồ** (`GUIDE`): lời giới thiệu Campvivology + danh sách bài, chi tiết bài | `GET /articles?category=GUIDE`, `/articles/{slug}` | ✅ API thật |
+| `/blog`, `/blog/page/[n]`, `/blog/[slug]` | **Mẹo & kinh nghiệm** (`BLOG`) | `GET /articles?category=BLOG`, `/articles/{slug}` | ✅ API thật |
+| `/journal`, `/journal/page/[n]`, `/journal/[slug]` | **Hành trình** (`JOURNAL`) | `GET /articles?category=JOURNAL`, `/articles/{slug}` | ✅ API thật |
+| (chung 3 loại) | Mục "Kiến thức" trên header (3 loại × 3 bài mới nhất), footer, khối "Kiến thức outdoor" ở trang chủ; cột trái trang danh sách: chuyển nhanh 3 loại + bài mới nhất. Chỉ bài đã xuất bản; bài nháp, bài sai loại (vd. `/blog/<slug bài Hành trình>`), số trang vượt quá → 404. Tên loại ở `lib/articles.ts` | `GET /articles` | ✅ |
+| `/pages` | **Hỗ trợ & chính sách**: tổng hợp mọi trang thông tin, chia nhóm (Mua hàng / Đổi trả & quyền lợi / Về Campvivo), mỗi mục có tóm tắt. Lối vào: link trên header, footer, đường dẫn của từng trang chính sách | `GET /articles?category=PAGE` | ✅ |
+| `/pages/[slug]` | Trang thông tin / chính sách (bài viết loại PAGE — D-50, admin sửa ở trang Bài viết); cột trái mọi trang thông tin. Trang sản phẩm có 3 dòng cam kết dẫn tới trang giao hàng / đổi trả / thanh toán; tìm kiếm cũng ra các trang này | `GET /articles/{slug}`, `?category=PAGE` | ✅ |
 
 ## Auth — nhóm `src/app/(store)/(auth)/`
 | Route | Trang | API | Trạng thái |
@@ -43,9 +43,14 @@ nguồn dữ liệu (`docs/02-ky-thuat/api.md`). Trạng thái: ✅ đã có UI 
 | `/account/orders` | Lịch sử đơn, lọc theo trạng thái | `GET /orders` | ✅ (tab "Đơn hàng của tôi" trong `/account`, API thật, "Xem thêm") |
 | `/account/orders/[id]` | Chi tiết đơn: dòng hàng, tiền, người nhận, mã vận đơn GHN, lịch sử trạng thái; nút Huỷ (PENDING), "Trả hàng/Hoàn tiền" (COMPLETED, trong hạn) và khối trạng thái yêu cầu đã gửi; đơn COMPLETED: mỗi dòng hàng có "Viết đánh giá" (chưa đánh giá) hoặc "Xem đánh giá" (sửa/xoá) mở hộp thoại | `/orders/{id}`, `/orders/{id}/cancel`, `/orders/{id}/returns`, `/reviews`, `/reviews/mine` | ✅ |
 | `/account/orders/[id]/return` | (D-41) Yêu cầu trả hàng/hoàn tiền: hàng trả, chọn lý do (bảng chọn), phương án, tổng tiền hoàn, chụp / tải 1–2 ảnh, mô tả, email | `/orders/{id}`, `POST /orders/{id}/returns` | ✅ |
-| `/account/favorites` | Yêu thích: tab Sản phẩm / Combo / Bài viết, mới thích trước, "Xem thêm", "Bỏ yêu thích" từng mục | `/users/me/favorites`, `DELETE /favorites/{id}` | 🟡 (tab "Danh sách yêu thích" của `/account`, API thật, tab Sản phẩm / Combo; chưa có tab Bài viết — trang blog còn dữ liệu mẫu nên chưa thích được bài viết) |
+| `/account/favorites` | Yêu thích: tab Sản phẩm / Combo / Bài viết, mới thích trước, "Xem thêm", "Bỏ yêu thích" từng mục | `/users/me/favorites`, `DELETE /favorites/{id}` | ✅ (tab "Danh sách yêu thích" của `/account`, API thật, đủ 3 tab; nút "Thêm vào Danh sách yêu thích" ở trang chi tiết bài viết) |
 | `/account/notifications` | Thông báo: tab Tất cả / Chưa đọc / Đã đọc, phân trang, "Đánh dấu tất cả đã đọc"; bấm một mục → đánh dấu đã đọc rồi đi tới `link`; mục gộp hiện số sự kiện | `/notifications`, WS `/user/queue/notifications` | 🟡 (tab "Thông báo" của `/account`, mở thẳng bằng `/account/notifications`; API + WS thật, đi cùng chuông — đọc ở chuông thì trang đổi theo, có thông báo mới khi đang ở trang 1 thì tự tải lại; chưa thử tay nhiều cửa sổ — NT-34) |
 | `/account/support` | Chat hỗ trợ với nhân viên (realtime). ✅ Là tab "Hỗ trợ" của `/account` (mở thẳng bằng `/account/support`): một hội thoại, cuộn lên xem tin cũ, Enter gửi / Shift+Enter xuống dòng, báo trạng thái kết nối; mất kết nối vẫn gửi được, nối lại thì tự đồng bộ | `/support/messages`, WS `/user/queue/support` | ✅ |
+
+**Widget chatbot (FR-28):** nút nổi góc phải trên mọi trang storefront (gắn ở `(store)/layout.tsx`). CUSTOMER: mở
+khung chat (danh sách hội thoại, tin nhắn hiện dần, thẻ sản phẩm/combo, nguồn tài liệu). Chưa đăng nhập: khung chat
+hiện "Đăng nhập để chat với trợ lý" + nút tới `/login?redirect=...`. EMPLOYEE/ADMIN: không hiện nút. API: `/chatbot/*`
+(chatbot-service).
 
 `/account/*` dùng chung layout có menu bên trái. Tab "địa chỉ" và "điểm" trong UI mock hiện tại bị
 bỏ (không có sổ địa chỉ — D-02; không có tích điểm trong báo cáo). Chuông thông báo trên header hiển
@@ -71,6 +76,8 @@ toast khi có thông báo mới). Mở `/account/support` tự đánh dấu đã
 | `/admin/vouchers` | Voucher: danh sách (lọc trạng thái, tìm mã), thêm/sửa (modal, có "Hiển thị công khai"), xoá/tắt (đã có đơn dùng → chỉ tắt) | Admin | `/admin/vouchers` |
 | `/admin/campaigns`, `/admin/campaigns/new`, `/admin/campaigns/[id]` | Chiến dịch giảm giá + chọn sản phẩm (cảnh báo sản phẩm đã thuộc chiến dịch khác trùng thời gian) | Admin | `/admin/campaigns`, `/admin/campaigns/overlaps`, `/admin/uploads/images` |
 | `/admin/articles`, `/admin/articles/new`, `/admin/articles/[id]` | Bài viết: danh sách, soạn (rich text), xuất bản | Admin | `/admin/articles` |
+| `/admin/chatbot/documents` | Tài liệu cho chatbot (FR-28): danh sách, tải lên (.pdf/.docx/.txt/.md), sửa tiêu đề/mô tả, bật/tắt, thay file, nạp lại, xoá; trạng thái xử lý tự cập nhật | Admin | `/admin/chatbot/documents` (chatbot-service) |
+| `/admin/chatbot/documents/[id]` | Chi tiết tài liệu: thông tin, các đoạn bot đọc được, tải file gốc, ô "hỏi thử" xem bot tìm được đoạn nào | Admin | `/admin/chatbot/documents/{id}`, `.../search-test` |
 
 Khung admin đã có (`AdminShell`): sidebar theo quyền khai báo ở `src/lib/admin/nav.ts`; trang có trong
 menu nhưng chưa làm hiển thị "đang xây dựng"; khách hàng vào `/admin` thấy trang 403. Phiên đăng nhập là

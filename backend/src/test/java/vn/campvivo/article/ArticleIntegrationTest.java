@@ -173,6 +173,25 @@ class ArticleIntegrationTest {
     }
 
     @Test
+    void infoPageNeedsNoThumbnailAndStaysOutOfTheKnowledgeList() throws Exception {
+        Map<String, Object> page = body("Bvt Chính sách đổi trả", true);
+        page.put("category", "PAGE");
+        page.put("thumbnailUrl", null);
+        admin.perform(post(ADMIN).contentType(MediaType.APPLICATION_JSON).content(json(page)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.isPublished").value(true));
+        admin.perform(post(ADMIN).contentType(MediaType.APPLICATION_JSON).content(json(body("Bvt Bài kiến thức", true))))
+                .andExpect(status().isCreated());
+
+        // Danh sách chung (không lọc loại) chỉ có bài kiến thức; trang thông tin lấy bằng category=PAGE
+        JsonNode all = data(guest.perform(get("/api/articles?limit=50")).andExpect(status().isOk()));
+        assertThat(all.findValuesAsText("slug")).contains("bvt-bai-kien-thuc").doesNotContain("bvt-chinh-sach-doi-tra");
+        JsonNode pages = data(guest.perform(get("/api/articles?category=PAGE&limit=50")).andExpect(status().isOk()));
+        assertThat(pages.findValuesAsText("slug")).contains("bvt-chinh-sach-doi-tra");
+        guest.perform(get("/api/articles/bvt-chinh-sach-doi-tra")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.category").value("PAGE"));
+    }
+
+    @Test
     void onlyAdminManagesArticles() throws Exception {
         MockMvc employee = AdminMockMvc.as(Role.EMPLOYEE, context, users, jwt);
         employee.perform(get(ADMIN)).andExpect(status().isForbidden());

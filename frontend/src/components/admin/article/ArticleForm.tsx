@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { App, Button, Card, Col, Descriptions, Form, Image, Input, Modal, Radio, Row, Space, Tag, Typography, Upload } from "antd";
 import type { UploadProps } from "antd";
-import { DeleteOutlined, EyeOutlined, UploadOutlined } from "@ant-design/icons";
+import { DeleteOutlined, ExportOutlined, EyeOutlined, UploadOutlined } from "@ant-design/icons";
 import { ApiError } from "@/services/apiError";
 import { getErrorMessage } from "@/lib/errorMessages";
 import { SLUG_PATTERN, toSlug } from "@/lib/slug";
@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/admin/common/PageHeader";
 import { RichTextEditor } from "@/components/admin/common/RichTextEditor";
 import { ARTICLE_CATEGORIES, ARTICLE_CATEGORY, fmtDateTime } from "@/components/admin/article/articleLabels";
 import type { ArticleCategory } from "@/types/api/common";
+import { articleUrl } from "@/lib/articles";
 import type { AdminArticleDetail, ArticleRequest } from "@/types/api/article";
 
 interface FormValues {
@@ -88,7 +89,8 @@ export function ArticleForm({
     if (publish) {
       const missing: { name: keyof FormValues; errors: string[] }[] = [];
       if (!v.summary?.trim()) missing.push({ name: "summary", errors: ["Cần nhập tóm tắt trước khi xuất bản."] });
-      if (!v.thumbnailUrl) missing.push({ name: "thumbnailUrl", errors: ["Cần chọn ảnh đại diện trước khi xuất bản."] });
+      // Trang thông tin (PAGE) không cần ảnh đại diện (D-50)
+      if (!v.thumbnailUrl && v.category !== "PAGE") missing.push({ name: "thumbnailUrl", errors: ["Cần chọn ảnh đại diện trước khi xuất bản."] });
       if (!hasText(v.content)) missing.push({ name: "content", errors: ["Cần viết nội dung trước khi xuất bản."] });
       if (missing.length) {
         form.setFields(missing);
@@ -142,6 +144,11 @@ export function ArticleForm({
       <Button icon={<EyeOutlined />} onClick={() => setPreview(true)} disabled={false}>
         Xem trước
       </Button>
+      {initial?.isPublished && (
+        <Button icon={<ExportOutlined />} href={articleUrl(initial.category, initial.slug)} target="_blank" disabled={false}>
+          Xem trên cửa hàng
+        </Button>
+      )}
       {published ? (
         <>
           <Button onClick={unpublish} loading={saving === "draft"} disabled={busy}>
@@ -239,7 +246,11 @@ export function ArticleForm({
           </Card>
 
           <Card title="Ảnh đại diện" style={{ marginBottom: 20 }}>
-            <Form.Item name="thumbnailUrl" style={{ marginBottom: 0 }} extra="Ảnh ngang (16:9), rộng từ 1200px. Bắt buộc khi xuất bản.">
+            <Form.Item
+              name="thumbnailUrl"
+              style={{ marginBottom: 0 }}
+              extra={category === "PAGE" ? "Không bắt buộc với trang thông tin." : "Ảnh ngang (16:9), rộng từ 1200px. Bắt buộc khi xuất bản."}
+            >
               <ThumbnailField />
             </Form.Item>
           </Card>

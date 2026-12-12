@@ -36,7 +36,7 @@ export function ProductInfo({ p, st }: { p: ProductFull; st: PdpStatic }) {
   const [picked, setPicked] = useState<(string | null)[]>(() => p.options.map((o) => (o.values.length === 1 ? o.values[0] : null)));
   const [qty, setQty] = useState(1);
   const [warn, setWarn] = useState(false);
-  const [popup, setPopup] = useState<"voucher" | "policy" | null>(null);
+  const [popup, setPopup] = useState<"policy" | null>(null);
   const left = useCountdown(p.saleEnds);
   /** Biến thể khớp với các giá trị đã chọn ở những tuỳ chọn khác (bỏ qua tuỳ chọn `skip`). */
   const matchesOthers = (v: ProductFull["variants"][number], skip: number) =>
@@ -83,50 +83,6 @@ export function ProductInfo({ p, st }: { p: ProductFull; st: PdpStatic }) {
 
   return (
     <div className="in4mation">
-      <a
-        className="iconpp2 icon-promotion"
-        href="#"
-        onClick={(e) => {
-          e.preventDefault();
-          setPopup("voucher");
-        }}
-      >
-        <img alt="Banner tặng voucher cho khách hàng mới" className="iconpp" src="/assets/pic/products/31e145cd-17ab-4727-80fc-6e809833fe9c.jpg" />
-      </a>
-      {popup === "voucher" && (
-        <div className="lightPopupProperty" style={{ width: 400, display: "block", left: "calc(50% - 200px)" }}>
-          <a className="btClosePopup" onClick={() => setPopup(null)}>
-            &nbsp;
-          </a>
-          <div className="popup-promo">
-            <h3>
-              NHẬN NGAY MÃ GIẢM ĐẾN <span>50K</span>
-            </h3>
-            <div className="popup-promo-desc">(Áp dụng với đơn hàng tối thiểu 300.000đ)</div>
-            <form
-              className="form-group"
-              onSubmit={(e) => {
-                e.preventDefault();
-                notify("Mã giảm giá demo: CAMPVIVO50 (không có giá trị thực)");
-                setPopup(null);
-              }}
-            >
-              <div className="box-gender-code">
-                <input id="rbNam" type="radio" name="gender" defaultChecked /> <label htmlFor="rbNam">Anh</label> <input id="rbNu" type="radio" name="gender" />{" "}
-                <label htmlFor="rbNu">Chị</label>
-              </div>
-              <input type="text" placeholder="Họ và tên*" className="input-name-code" required />
-              <input type="tel" placeholder="Số điện thoại*" className="input-phone-code" required />
-              <button className="btn-get-code" type="submit">
-                NHẬN MÃ
-              </button>
-            </form>
-            <ul className="note">
-              <li>Áp dụng cho khách chưa mua hàng tại chuỗi Campvivo.</li>
-            </ul>
-          </div>
-        </div>
-      )}
       <div className="khoi1">
         <div className="po-brand-row">
           {p.brand && (

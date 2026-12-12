@@ -22,7 +22,7 @@ Lý do các chỗ bổ sung so với báo cáo: `docs/99-ghi-chu/decisions.md` (
 - Migration: `backend/src/main/resources/db/migration/V<n>__<mo_ta>.sql`. `V1__users.sql` (F-05) là
   migration đầu tiên, `V2__catalog_schema.sql` (F-06) tạo 5 bảng catalog (mục 3.2–3.6), `V5__order_schema.sql` (F-08) tạo 7 bảng
 mua hàng (mục 3.7–3.13; V3/V4 là seed), `V6__promotion.sql` tạo 3 bảng khuyến mãi (V7 là seed), `V8__reviews.sql` tạo bảng
-  `reviews` (mục 3.17), `V13__support_messages.sql` tạo bảng `support_messages` (mục 3.19; số V13 vì V8–V12 đã dùng), `V14__search_extensions.sql` bật extension `unaccent` và `pg_trgm`, thêm hàm `f_unaccent` (IMMUTABLE) và 4 chỉ mục trigram (D-39), `V12__articles.sql` tạo bảng `articles` (mục 3.21; thêm ràng buộc đã đăng thì phải có
+  `reviews` (mục 3.17), `V13__support_messages.sql` tạo bảng `support_messages` (mục 3.19; số V13 vì V8–V12 đã dùng), `V14__search_extensions.sql` bật extension `unaccent` và `pg_trgm`, thêm hàm `f_unaccent` (IMMUTABLE) và 4 chỉ mục trigram (D-39), `V12__articles.sql` tạo bảng `articles` (mục 3.21; `V19__article_page_category.sql` thêm giá trị `PAGE` vào ràng buộc `category` — D-50; thêm ràng buộc đã đăng thì phải có
   `published_at` và index `idx_articles_category_published_at` cho danh sách public), `V17__notifications.sql` tạo bảng
   `notifications` (mục 3.20) và thêm cột `announced_at` cho `vouchers`, `discount_campaigns` (D-42, D-43, D-45), `V18__favorites.sql` tạo bảng `favorites` (mục 3.18, D-47); các bảng còn lại được thêm dần bằng migration mới theo
   `.agents/plans/active/backend-roadmap.md` (F-06 → F-09). Từ V1 trở đi KHÔNG sửa migration đã merge
@@ -430,7 +430,7 @@ unique một phần `uq_notifications_user_group (user_id, group_key) WHERE grou
 | summary | VARCHAR(1000) | (+) N |
 | content | TEXT | HTML đã sanitize |
 | thumbnail_url | VARCHAR(500) | N |
-| category | VARCHAR(30) | (+) `BLOG` \| `JOURNAL` \| `GUIDE` (D-16) |
+| category | VARCHAR(30) | (+) `BLOG` \| `JOURNAL` \| `GUIDE` (D-16) \| `PAGE` — trang thông tin / chính sách, hiện ở `/pages/{slug}` (D-50, V19) |
 | is_published | BOOLEAN | (+) mặc định false |
 | published_at | timestamptz | (+) N — gán lần đầu xuất bản |
 | created_at, updated_at | timestamptz | |
@@ -472,6 +472,77 @@ từng sản phẩm thành phần `EXPORT`/`IMPORT` ± số lượng.
 - `idx_reviews_product_id_created_at (product_id, created_at DESC) WHERE product_id IS NOT NULL`,
   `idx_reviews_combo_id_created_at (combo_id, created_at DESC) WHERE combo_id IS NOT NULL` — danh sách đánh giá và subquery
   điểm TB (D-35).
+
+### 3.24 Bảng chatbot (FR-28, D-49) — ngoài 22 bảng của báo cáo
+Do `chatbot-service` tạo bằng Flyway riêng (`chatbot-service/src/main/resources/db/chatbot/`, lịch sử
+`flyway_schema_history_chatbot`). Cần extension `vector`, `pg_trgm`, `unaccent` (D-48). Chatbot chỉ **đọc** bảng
+nghiệp vụ (`users`, `categories`, `products`, `images`, `product_combos`, `combo_items`, `discount_campaigns`,
+`discount_campaign_products` — giá bán sản phẩm tính bằng đúng công thức `Product.salePrice`, D-30; `reviews` — điểm
+đánh giá không bị ẩn, D-35; `orders`, `order_items` — số đã bán trong đơn CONFIRMED/SHIPPING/COMPLETED, D-38;
+`product_options`, `product_option_values`, `product_variants` — màu/size còn hàng, D-37; `vouchers` — mã công khai
+còn dùng được, D-29), chỉ ghi các bảng dưới đây.
+
+**`chatbot_documents`** — tài liệu admin nạp cho bot
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| id | BIGINT | PK |
+| title | VARCHAR(255) | |
+| description | VARCHAR(1000) | N |
+| file_name, content_type | VARCHAR(255), VARCHAR(100) | Tên và loại file gốc |
+| size_bytes | BIGINT | > 0, tối đa `app.chatbot.knowledge.max-file-size` |
+| sha256 | CHAR(64) | U — chống nạp trùng |
+| content | BYTEA | File gốc (để tải lại / nạp lại) |
+| status | VARCHAR(30) | `PROCESSING` \| `READY` \| `FAILED` |
+| error_message | VARCHAR(1000) | N — lý do FAILED |
+| chunk_count | INT | mặc định 0 |
+| is_active | BOOLEAN | mặc định true; false = bot không dùng |
+| created_by | BIGINT | FK → users(id) |
+| created_at, updated_at | timestamptz | |
+
+**`chatbot_document_chunks`** — đoạn văn bản đã embed
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| id | UUID | PK |
+| document_id | BIGINT | FK → chatbot_documents(id) `ON DELETE CASCADE` |
+| chunk_index | INT | Unique `(document_id, chunk_index)` |
+| content | TEXT | |
+| metadata | JSONB | `{"page": 3}` (PDF) |
+| embedding | vector(1536) | Index HNSW `vector_cosine_ops` |
+
+Bot truy hồi chunk của tài liệu `is_active AND chunk_count > 0` (D-53). Chunk cũ chỉ được thay bằng chunk mới (kèm
+`READY`, `chunk_count`) trong một transaction khi nạp xong → lúc đang nạp lại (`PROCESSING`) hoặc nạp lại lỗi
+(`FAILED`, `chunk_count` giữ số cũ) bot vẫn dùng bản trước. Lúc khởi động, tài liệu còn `PROCESSING` được nạp lại.
+
+**`chatbot_item_embeddings`** — embedding sản phẩm/combo cho tìm kiếm ngữ nghĩa
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| item_type | VARCHAR(10) | `PRODUCT` \| `COMBO`; PK `(item_type, item_id)` |
+| item_id | BIGINT | id sản phẩm/combo (không FK — job dọn dòng của mặt hàng đã xoá) |
+| content_hash | CHAR(64) | SHA-256 của văn bản đã embed; đổi thì embed lại |
+| embedding | vector(1536) | Index HNSW `vector_cosine_ops` |
+| updated_at | timestamptz | |
+
+**`chatbot_conversations`** — hội thoại của khách với bot
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| id | UUID | PK |
+| user_id | BIGINT | FK → users(id) `ON DELETE CASCADE` — luôn là CUSTOMER |
+| title | VARCHAR(100) | Lấy từ câu hỏi đầu tiên |
+| created_at, updated_at | timestamptz | Index `(user_id, updated_at DESC)` |
+
+**`chatbot_messages`**
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| id | BIGINT | PK |
+| conversation_id | UUID | FK → chatbot_conversations(id) `ON DELETE CASCADE`; index `(conversation_id, created_at)` |
+| role | VARCHAR(10) | `USER` \| `ASSISTANT` |
+| content | TEXT | |
+| cards | JSONB | `ChatCard[]` bot đề xuất (`api.md` 4.13), mặc định `[]` |
+| sources | JSONB | `ChatSource[]` tài liệu đã trích, mặc định `[]` |
+| prompt_tokens, completion_tokens | INT | N — chỉ tin ASSISTANT |
+| created_at | timestamptz | |
+
+Giới hạn số tin của khách (`app.chatbot.rate-limit.*`) đếm trên tin `USER` của bảng này.
 
 ## 4. Quy tắc nghiệp vụ bắt buộc
 

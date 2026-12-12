@@ -42,8 +42,18 @@ function cleanHtml(html: string): string {
   return mentions(h) ? "" : h;
 }
 
+/**
+ * Bài viết giờ chỉ lấy từ DB (FR-21a): link tới bài mẫu (`/blog/…`, `/journal/…`) trong HTML mẫu (trang thương hiệu, danh mục…)
+ * không còn đích → đổi thành link tạm `href="#" data-dead="<đường dẫn cũ>"` (DeadLinkGuard chặn bấm). Link tới trang danh sách
+ * (`/blog`, `/journal`, `/guides`) vẫn giữ.
+ */
+function deadenArticleLinks(html: string): string {
+  return html.replace(/href="(\/(?:blog|journal)\/[^"#?]+)"/g, (_, path: string) => `href="#" data-dead="${path}"`);
+}
+
 function cleanString(s: string, key: string): string {
   if (SKIP_KEYS.has(key) || s.startsWith("/") || s.startsWith("http")) return s;
+  if (isHtml(s)) s = deadenArticleLinks(s);
   if (!/we\s?trek|28\s?73|873051988/i.test(s)) return s;
   if (isHtml(s)) return cleanHtml(s);
   const t = cleanTitle(s);

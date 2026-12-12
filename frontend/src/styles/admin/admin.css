@@ -786,3 +786,8 @@ textarea.cv-rte-html {
   max-width: 100%;
   height: auto;
 }
+
+/* Khung chờ trình soạn thảo tải lười (RichTextEditor) — cùng chiều cao thanh công cụ để không giật trang */
+.cv-rte-loading .cv-rte-toolbar {
+  min-height: 34px;
+}

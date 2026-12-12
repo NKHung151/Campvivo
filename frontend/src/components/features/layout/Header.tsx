@@ -7,7 +7,7 @@ import { SmartLink } from "@/components/ui/SmartLink";
 import { useShop } from "@/components/features/shop/ShopProvider";
 import { useAuth } from "@/components/features/auth/AuthProvider";
 import { landingFor } from "@/lib/auth/redirect";
-import { CartIcon, PinIcon, UserIcon } from "@/components/ui/icons";
+import { CartIcon, ChatIcon, UserIcon } from "@/components/ui/icons";
 import { SearchBox } from "@/components/features/layout/SearchBox";
 import { NotificationBell } from "@/components/features/notification/NotificationBell";
 
@@ -47,8 +47,9 @@ export function Header({ menu, initialQuery = "" }: { menu: MenuItem[]; initialQ
           </Link>
           <SearchBox initialQuery={initialQuery} />
           <div className="actions">
-            <Link className="action" href="/pages/he-thong-cua-hang">
-              <PinIcon /> Campvivo Stores
+            {/* Lối vào nhanh mọi chính sách (đổi trả, giao hàng, thanh toán…) — trang tổng hợp /pages (D-50) */}
+            <Link className="action" href="/pages">
+              <ChatIcon /> Hỗ trợ &amp; chính sách
             </Link>
             <div className="box-member-header">
               <div className="cv-signin-wrap">

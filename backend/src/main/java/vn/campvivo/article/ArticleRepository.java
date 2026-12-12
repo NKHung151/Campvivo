@@ -20,7 +20,8 @@ public interface ArticleRepository extends JpaRepository<Article, Long>, JpaSpec
     @EntityGraph(attributePaths = "author")
     Optional<Article> findWithAuthorById(Long id);
 
-    Page<Article> findByPublishedTrue(Pageable pageable);
+    /** Danh sách chung: mọi bài đã xuất bản trừ một loại (PAGE — trang thông tin). */
+    Page<Article> findByPublishedTrueAndCategoryNot(ArticleCategory excluded, Pageable pageable);
 
     Page<Article> findByPublishedTrueAndCategory(ArticleCategory category, Pageable pageable);
 }

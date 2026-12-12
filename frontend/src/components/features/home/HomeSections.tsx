@@ -9,45 +9,66 @@ import { productHref } from "@/lib/format";
 import { OwlCarousel } from "@/components/ui/OwlCarousel";
 import { FlashCard, HomeCard } from "@/components/features/catalog/ProductCard";
 import { SmartLink } from "@/components/ui/SmartLink";
-import { Lightbox } from "@/components/ui/Lightbox";
 
-export function Hero({ hero }: { hero: HomeData["hero"] }) {
-  return (
-    <div id="CommonHomepgeBackgroundSlide" className="SlideVideo">
-      <div>
-        <div className="BackgroundSlideHomepage hotspot-wrapper">
-          <SmartLink href={hero.href}>
-            <img alt={hero.alt} width={1920} src={hero.img} />
-          </SmartLink>
-          {hero.hotspots.map((h, i) => (
-            <a key={i} className="hotspot" style={{ left: h.left, top: h.top }} href={h.href} target="_blank" rel="noreferrer">
-              <span className="hotspot-icon">
-                <img src="/assets/css/icon/cal.svg" alt="icon" />
-              </span>
-            </a>
-          ))}
-        </div>
+/**
+ * Đầu trang chủ. Có chiến dịch đang chạy kèm banner (admin tải ở trang Chiến dịch) → hiện banner đầu tiên, bấm tới trang
+ * chiến dịch. Chưa có → khối giới thiệu Campvivo với ảnh ghép từ sản phẩm bán chạy và các nút vào nhanh.
+ */
+export function HomeHero({ banners, images }: { banners: { href: string; img: string; title: string }[]; images: string[] }) {
+  if (banners.length) {
+    const b = banners[0];
+    return (
+      <div className="cv-home-hero cv-home-hero--banner">
+        <SmartLink href={b.href} title={b.title}>
+          <img alt={b.title} src={b.img} />
+        </SmartLink>
       </div>
-      <div id="BannerAboveSlide" />
+    );
+  }
+  return (
+    <div className="cv-home-hero">
+      <div className="container cv-home-hero-in">
+        <div className="cv-home-hero-text">
+          <h2>Trang bị đúng cho mỗi chuyến đi</h2>
+          <p>Lều, túi ngủ, balo, đồ nấu ăn và combo đóng gói sẵn cho cắm trại, leo núi, trekking — giao hàng toàn quốc.</p>
+          <div className="cv-home-hero-actions">
+            <Link className="cv-btn" href="/products">
+              Xem sản phẩm
+            </Link>
+            <Link className="cv-btn ghost" href="/combos">
+              Combo trọn bộ
+            </Link>
+            <Link className="cv-btn ghost" href="/promotions">
+              Đang giảm giá
+            </Link>
+          </div>
+        </div>
+        {images.length > 0 && (
+          <div className="cv-home-hero-pics" aria-hidden="true">
+            {images.map((src) => (
+              <img key={src} alt="" src={src} loading="eager" />
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-export function BrandStrip({ logos }: { logos: HomeData["brandLogos"] }) {
+/** Tên các hãng đang bán (nhiều sản phẩm trước) — DB không lưu logo hãng (D-16). */
+export function BrandNames({ brands }: { brands: { name: string; href: string }[] }) {
+  if (!brands.length) return null;
   return (
-    <div id="CommonMenuThuongHieu">
-      <div className="contentMenuThuongHieu">
-        <OwlCarousel className="slidePartner" autoWidth margin={20} loop autoplay={2500} dots={false}>
-          {logos.map((l) => (
-            <div className="frameOut" key={l.href}>
-              <SmartLink href={l.href} title={l.name} className="frameIn">
-                <img alt={l.name} src={l.img} style={{ opacity: 1 }} />
-              </SmartLink>
-            </div>
-          ))}
-        </OwlCarousel>
-      </div>
-    </div>
+    <nav className="cv-home-brands" aria-label="Thương hiệu">
+      {brands.map((b) => (
+        <SmartLink key={b.href} href={b.href} title={`Sản phẩm ${b.name}`}>
+          {b.name}
+        </SmartLink>
+      ))}
+      <SmartLink className="cv-home-brands-all" href="/brands">
+        Tất cả thương hiệu »
+      </SmartLink>
+    </nav>
   );
 }
 
@@ -131,100 +152,6 @@ export function ProductGroups({ groups }: { groups: HomeData["groups"] }) {
           </OwlCarousel>
         </div>
       ))}
-    </div>
-  );
-}
-
-export function Campers({ data, skuMap }: { data: HomeData["campers"]; skuMap: Record<string, string> }) {
-  // All 12 photos are in the mock data; "Xem thêm" just reveals the rest.
-  const [moreHidden, setMoreHidden] = useState(false);
-  const [open, setOpen] = useState<number | null>(null);
-  const items = data.items;
-  const current = open !== null ? data.items[open] : null;
-  const slug = current ? skuMap[current.sku] : undefined;
-  return (
-    <div className="CampvivoMember">
-      <div className="container">
-        <h2 className="heading">{data.title}</h2>
-        <div className="desc">{data.desc}</div>
-        <div className="group_items">
-          {items.map((it, i) => (
-            <div className="item" key={it.img} onClick={() => setOpen(i)}>
-              <img loading="lazy" alt={it.alt} width={400} src={it.img} />
-              <div className="shopNow">
-                <span>Mua ngay</span>
-                <div className="tag" />
-              </div>
-            </div>
-          ))}
-        </div>
-        {!moreHidden && (
-          <div className="showMore">
-            <button type="button" className="btShowMore" onClick={() => setMoreHidden(true)}>
-              Xem thêm
-            </button>
-          </div>
-        )}
-      </div>
-      {current && (
-        <div id="CampvivoMember" className="modal fade show" tabIndex={-1} style={{ display: "block" }}>
-          <div className="modal-light" onClick={() => setOpen(null)} />
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content">
-              <div className="modal-header">
-                <span className="close" onClick={() => setOpen(null)} />
-              </div>
-              <div className="modal-body modal-product-detail">
-                <img src={current.img.replace(/-w\.400-q\.80/, "-w.400-q.80")} alt={current.alt} style={{ width: "100%" }} />
-                <p style={{ margin: "12px 0 6px", fontWeight: 600 }}>{current.alt}</p>
-                {slug ? (
-                  <Link className="cv-btn" href={productHref(slug)}>
-                    Mua ngay
-                  </Link>
-                ) : (
-                  <Link className="cv-btn" href={`/search?q=${encodeURIComponent(current.sku)}`}>
-                    Tìm sản phẩm
-                  </Link>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** SEO copy + store photos. The YouTube teaser opens in a lightbox. */
-export function SeoBlock({ html, storesTitle, stores }: { html: string; storesTitle: string; stores: HomeData["stores"] }) {
-  const [video, setVideo] = useState<string | null>(null);
-  return (
-    <div id="CommonFooter" className="container">
-      <div
-        dangerouslySetInnerHTML={{ __html: html }}
-        style={{ display: "contents" }}
-        onClick={(e) => {
-          const a = (e.target as HTMLElement).closest("a[data-fancybox]") as HTMLAnchorElement | null;
-          if (a && /youtube\.com\/watch/.test(a.href)) {
-            e.preventDefault();
-            setVideo(new URL(a.href).searchParams.get("v"));
-          }
-        }}
-      />
-      <h3>{storesTitle}</h3>
-      <div className="store">
-        {stores.map((s) => (
-          <a key={s.title} title={s.title} href={s.href} target="_blank" rel="noreferrer">
-            {" "}
-            <img alt={s.title} loading="lazy" src={s.img} />{" "}
-          </a>
-        ))}
-      </div>
-      {video && (
-        <Lightbox onClose={() => setVideo(null)}>
-          <iframe src={`https://www.youtube.com/embed/${video}?autoplay=1`} allow="autoplay; encrypted-media" allowFullScreen title="Campvivo video" />
-        </Lightbox>
-      )}
     </div>
   );
 }

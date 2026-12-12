@@ -13,6 +13,166 @@ không xoá, chỉ đánh dấu "Đã bị thay thế".
 
 ---
 
+### 2026-12-04 — D-50: Trang thông tin / chính sách là bài viết loại PAGE; cửa hàng không còn đọc dữ liệu mẫu
+- **Bối cảnh:** cửa hàng còn đọc `frontend/src/mocks/` (chép wetrek) cho trang chủ, menu thương hiệu, trang thương hiệu, danh
+  mục, 11 trang chính sách `/pages/*` và khối chính sách ở trang sản phẩm / giỏ hàng. Nhóm muốn hạn chế sửa báo cáo (22 bảng).
+- **Quyết định:**
+  - KHÔNG thêm bảng/cột: trang chủ, menu, thương hiệu, danh mục, `/products` dựng hoàn toàn từ API có sẵn (chiến dịch có
+    `banner_url`, sản phẩm bán chạy, `products.brand`, cây danh mục). Mất logo hãng, banner riêng, ảnh bìa danh mục (dùng ảnh
+    sản phẩm bán chạy thay).
+  - Trang chính sách = bài viết loại mới **`PAGE`** (V19 chỉ sửa ràng buộc `CHECK` của `articles.category`; cột này vốn là phần
+    bổ sung so với báo cáo). Admin sửa ở trang Bài viết; không bắt buộc ảnh đại diện. `GET /articles` không lọc loại chỉ trả
+    bài kiến thức. Seed `V20__seed_info_pages.sql` (dev) tạo 11 trang viết lại cho Campvivo, khớp cấu hình (đổi trả 7 ngày,
+    miễn phí giao hàng từ 1.000.000đ, VNPay 15 phút).
+  - Luồng xem chính sách: link "Hỗ trợ & chính sách" trên header → trang tổng hợp `/pages`; 3 dòng cam kết ở trang sản phẩm
+    dẫn thẳng tới trang tương ứng; tìm kiếm ra trang chính sách.
+  - Seed `V21__clean_product_descriptions.sql` (dev): bỏ ảnh lấy từ wetrek.vn và link tới cấu trúc trang cũ trong mô tả sản
+    phẩm (giữ nguyên chữ).
+  - `ItemSummary` thêm `categoryId` (lọc danh mục ở trang thương hiệu). Bỏ khối "bình luận" giả (localStorage) ở trang danh
+    sách. Thư mục `mocks/` và `public/assets/pic` vẫn giữ trong repo nhưng không còn được đọc.
+- **Lý do:** dữ liệu của dự án nằm trong DB, admin sửa được; không thêm bảng ngoài báo cáo.
+- **Phương án khác đã cân nhắc:** bảng `brands`/`banners`/`static_pages` + cột ảnh danh mục (phải sửa sơ đồ lớp, CSDL, use case);
+  trang chính sách tĩnh trong code (admin không sửa được).
+
+---
+
+## Chatbot AI (2026-10-25)
+
+Hai quyết định dưới được viết trên nhánh `feature/chatbot-rag` với số D-27/D-28; khi merge `dev` (2026-11-29) số
+này đã được GHN/VNPay dùng nên đổi thành D-48/D-49. Tham chiếu D-27/D-28 ở chỗ khác là GHN/VNPay — trừ comment trong
+`chatbot-service/.../db/chatbot/V1__chatbot_extensions.sql` (giữ nguyên để không đổi checksum Flyway).
+
+### 2026-12-11 — D-54: Chatbot lọc theo thông số (số người, trọng lượng, dung tích, nhiệt độ) lúc hỏi, không thêm bảng
+- **Bối cảnh:** khách hỏi "lều cho 2 người", "balo từ 30L", "túi ngủ dưới 1kg", "túi ngủ đi núi 5 độ" — `searchProducts`
+  chỉ lọc danh mục/giá/hãng, model phải đoán thông số từ tên. Thông số nằm trong `products.specs` (JSON tự do) và tên,
+  ghi lẫn lộn: "~ 600g", "1,5 kg", "0.195 kg 0.411 kg" (nhiều biến thể), "30 - 50L", "32 Oz (946ml)", "-20ºC đến
+  -5ºC", "n/a"; "Trọng lượng" có ở ~166/389 sản phẩm, dung tích ~40, nhiệt độ túi ngủ vài mẫu.
+- **Quyết định:**
+  - `AttributeParser` (thay `CapacityParser`, dùng chung cho tư vấn chuyến đi) đọc `people`, `weightGrams`,
+    `volumeLiters`, `comfortTempC` từ tên + specs; không đọc được → để trống, KHÔNG đoán. Nhiều giá trị / khoảng: trọng
+    lượng lấy nhỏ nhất, dung tích lấy lớn nhất (có ít nhất một loại đạt); nhiệt độ lấy số cao hơn (an toàn). Bỏ
+    nhiệt độ màu / bếp (ngoài −40…40°C), "Trọng lượng lông", "Tải trọng", áo mưa balo ("30-50L" là cỡ balo trùm).
+  - `searchProducts` thêm `minPeople`, `maxWeightGrams`, `minVolumeLiters`, `maxComfortTempC`, sort `LIGHTEST`. Có các
+    tham số này → SQL lấy toàn bộ ứng viên đã lọc danh mục/giá/hãng/tồn và sắp xếp (≤ 500) → parse → lọc → cắt `limit`
+    trong Java. Kết quả có `attributes` (thông số đã đọc) và thông báo số mẫu không ghi thông số / không mẫu nào đạt.
+- **Lý do không thêm bảng thuộc tính:** catalog ~400 sản phẩm, parse mỗi lần hỏi vài ms; bảng tính sẵn phải đồng bộ
+  khi admin sửa sản phẩm (đụng module catalog). Catalog lên vài nghìn mẫu mới cân nhắc.
+- **Giới hạn:** chất lượng phụ thuộc dữ liệu nhập; sản phẩm không ghi thông số không bao giờ được lọc ra (model được
+  báo để nói thật). Seed chỉ có lều 1 người → "lều 2 người" trả không có.
+- **Không đổi:** kiến trúc, bảng, endpoint; vẫn là tool có tham số chạy query cố định (D-49).
+
+### 2026-12-11 — D-53: Luồng chat không để lại câu hỏi mồ côi; một lượt trả lời mỗi khách; tài liệu nạp lại vẫn dùng bản trước
+- **Bối cảnh:** model lỗi / khách bấm Dừng → tin USER vẫn nằm trong lịch sử không có câu trả lời (lần hỏi sau model
+  thấy 2 câu hỏi liền nhau) và vẫn bị tính vào giới hạn tần suất; Dừng chỉ đóng kết nối, server vẫn gọi model tới hết
+  và lưu câu trả lời. Gửi 2 tin cùng lúc (2 tab) → 2 lượt chạy song song, lịch sử lẫn lộn. Service dừng khi đang nạp
+  tài liệu → tài liệu kẹt `PROCESSING` mãi. Thay file / nạp lại → bot không dùng tài liệu cho tới khi nạp xong, nạp lại
+  lỗi thì mất hẳn. Hỏi tiếp "cái thứ 2" thì model không biết slug (lịch sử chỉ có chữ).
+- **Quyết định:**
+  - Lượt hỏi không có câu trả lời (model lỗi, trả lời rỗng, quá giờ, client đóng kết nối) → huỷ gọi model, XOÁ tin
+    USER vừa lưu, trả tiêu đề hội thoại về mặc định nếu tin đó vừa đặt tiêu đề. Không tính vào giới hạn tần suất.
+  - Mỗi khách một lượt đang trả lời (tập `inFlight` theo userId trong bộ nhớ); gửi tiếp khi chưa xong → 409
+    `CHAT_BUSY`. Theo khách chứ không theo hội thoại để 2 tab / nhiều hội thoại cũng không chạy song song.
+  - Lúc khởi động (`ApplicationReadyEvent`) nạp lại tài liệu còn `PROCESSING`.
+  - Truy hồi dùng `is_active AND chunk_count > 0` thay cho `status = 'READY'`: chunk chỉ được thay trong một
+    transaction khi nạp xong → đang nạp lại / nạp lại lỗi thì bot dùng bản trước; admin thấy "đang dùng bản trước".
+  - Lịch sử gửi kèm model: tin ASSISTANT có thẻ nối dòng `[Sản phẩm đã gợi ý: 1) tên (slug: …) …]`, KHÔNG kèm giá (giá
+    có thể đã đổi, cần thì gọi lại tool); ngoài `history-size` còn giới hạn tổng `history-max-chars` (8000), bỏ cặp
+    hỏi–đáp cũ nhất, luôn giữ cặp mới nhất.
+- **Giới hạn:** `inFlight` và recovery chỉ đúng khi chạy 1 instance (đúng với triển khai hiện tại); nhiều instance cần
+  khoá chung (DB/Redis). Server chỉ biết khách đóng kết nối khi gửi sự kiện tiếp theo → trong lúc model đang gọi tool
+  (vài giây) chưa huỷ được, gửi tin mới ngay lúc đó có thể nhận `CHAT_BUSY`. Lượt bị huỷ vẫn tốn token đã dùng.
+- **Không đổi:** bảng, endpoint, sự kiện SSE; chỉ thêm mã lỗi `CHAT_BUSY` và key `app.chatbot.history-max-chars`.
+- **Phương án khác:** lưu tin lỗi kèm cờ `failed` (cần migration, lịch sử vẫn phải lọc); endpoint huỷ riêng (thêm API,
+  frontend phải gọi thêm); giữ bản chunk cũ ở bảng riêng (thừa — transaction thay chunk đã đủ nhất quán).
+
+### 2026-12-11 — D-52: Tư vấn chuyến đi xét nhiều bộ combo / ghép 2 combo; so các tổ hợp trên giá rẻ nhất
+- **Bối cảnh:** mỗi phương án chỉ thử 1 combo × 1 bộ, phần thiếu luôn mua lẻ — nhóm 3 người được đề xuất 1 bộ combo +
+  mua lẻ 2 lều, 2 túi ngủ, 2 ghế trong khi 3 bộ combo rẻ hơn. Phương án có combo luôn xếp trên phương án mua lẻ kể cả
+  khi đắt hơn; bước mua lẻ tiêu gần hết ngân sách nên không so được phương án nào thật sự rẻ hơn.
+- **Quyết định:**
+  - Sinh tổ hợp: chỉ mua lẻ; mỗi combo × k bộ (k ≤ số bộ còn, ≤ ngân sách / giá, ≤ số bộ còn có ích cho nhu cầu); ghép 2
+    combo khác nhau A × i + B × j (chỉ trong 5 combo phủ nhiều đồ bắt buộc nhất, mỗi combo ≤ 3 bộ; tối đa 300 tổ hợp).
+  - Chấm mỗi tổ hợp bằng giá combo + mua lẻ món RẺ NHẤT cho phần còn thiếu: `essentialCost` (chỉ đồ bắt buộc → ngân sách
+    tối thiểu) và `fullCost` (thêm đồ nên có — combo kèm ghế được tính công). So trên giá rẻ nhất để công bằng.
+  - Trả tối đa 3 phương án: "Đầy đủ nhất trong ngân sách" (ít đồ nên có bị bỏ nhất → `fullCost` nhỏ nhất; tiền dư mua
+    đồ tốt hơn), "Tiết kiệm nhất" (`essentialCost` nhỏ nhất, chỉ đồ bắt buộc, món rẻ nhất), "Chỉ mua lẻ"; nếu các
+    phương án đều không dùng combo thì thêm "Có dùng combo" để khách vẫn biết có combo phù hợp. Mỗi phương án có số bộ
+    từng combo, đồ thừa (vd. "Đèn: dư 2") và tiền tiết kiệm so với mua lẻ.
+  - "Có dùng combo" (và phương án "gần nhất" khi ngân sách không đủ) chỉ nhận tổ hợp combo phủ ≥ 2 loại đồ khách cần
+    (eval B6, 2026-12-12: combo leo núi chỉ góp 1 cái đèn bị đề xuất cho chuyến cắm trại).
+  - Combo KHÔNG còn được ưu tiên khi mua lẻ rẻ hơn (vd. seed: combo bơi cho bé 299.000đ đắt hơn mua lẻ kính + phao).
+- **Không đổi:** kiến trúc, bảng, endpoint; LLM vẫn chỉ trích nhu cầu và diễn giải, code chọn món và cộng tiền (D-49).
+- **Phương án khác:** quy hoạch nguyên (ILP) tối ưu toàn cục (phức tạp, khó giải thích cho khách, dữ liệu nhỏ không cần);
+  để LLM tự ghép combo (sai tiền, không kiểm được).
+
+### 2026-12-11 — D-51: Chatbot tìm sản phẩm "lọc liên quan trước, sắp xếp sau"; nhận tên loại hàng
+- **Bối cảnh:** tool `searchProducts` khi có câu tìm chỉ dùng điểm liên quan để xếp hạng, không lọc → `sort=PRICE_DESC`
+  xếp giá trên cả cửa hàng ("lều đắt nhất" ra bếp/bàn đắt). Lọc danh mục phải đúng slug nên model phải gọi
+  `listCategories` trước (tốn lượt tool, hay chọn sai nhánh). Chỉ tìm bằng chữ (`word_similarity` ≥ 0.3) khớp nhầm từ
+  ngắn ("lều" ~ "leo", "Led").
+- **Quyết định:**
+  - Có câu tìm: chỉ giữ sản phẩm có điểm ≥ `app.chatbot.catalog.min-relevance` (mặc định 0.3; điểm = 0.7 × giống
+    embedding + 0.3 × `strict_word_similarity`), tối đa `relevance-pool` (40) mẫu liên quan nhất, RỒI mới sắp xếp theo
+    giá / mới nhất / giảm giá và cắt `limit`. Sản phẩm chưa có embedding (mới thêm, job chưa chạy) chấm bằng chữ, ngưỡng
+    `strict_word_similarity` ≥ 0.5 (so nguyên từ) thay cho `word_similarity` 0.3.
+  - Tham số `category` nhận tên loại hàng ("lều", "tui ngu", "ba lô") → `CategoryResolver` (Java, trên cây danh mục 2 cấp
+    D-38): slug → tên trùng → tên chứa / nằm trong câu theo từ → gần đúng (Dice ≥ 0.6); ưu tiên danh mục con. Câu tìm chỉ
+    lặp lại tên loại hàng thì bỏ; câu tìm quá hẹp trong loại hàng đã chọn → trả các mẫu của loại hàng đó kèm thông báo.
+  - Kết quả có `totalMatches`; `limit` tối đa 20; thương hiệu khớp mềm (không dấu, bỏ khoảng trắng); `stockStatus`
+    (còn hàng / tất cả / đang hết), `onSaleOnly`, sắp xếp `DISCOUNT`. Không có mẫu còn hàng nhưng có mẫu đang hết →
+    thông báo để bot nói "tạm hết hàng" thay vì "không bán".
+- **Không đổi:** kiến trúc, bảng, endpoint; vẫn là tool có tham số chạy query cố định (D-49).
+- **Phương án khác:** để model tự lọc kết quả (sai khi top-N không chứa món đúng); bảng ánh xạ từ khoá → danh mục (phải
+  duy trì tay).
+
+### 2026-10-25 — D-49: Chatbot AI (FR-28) là service riêng dùng chung DB, gộp vào backend sau
+- **Bối cảnh:** FR-28 (Tier 3) được yêu cầu làm. Phần nghiệp vụ còn lại (giỏ, đơn, khuyến mãi) chưa xong; chatbot
+  cần làm và demo được độc lập mà không chặn/đụng code của thành viên khác.
+- **Quyết định:**
+  - App Spring Boot riêng `chatbot-service/` (cổng 8090, package `vn.campvivo.chatbot`, cùng quy ước code và format
+    lỗi với backend). Spring AI 1.1.x + OpenAI (chat + embedding `text-embedding-3-small`), pgvector.
+  - **Dùng chung DB `campvivo`**, không có DB bản sao: chỉ **đọc** `users`, `categories`, `products`, `images`,
+    `product_combos`, `combo_items`, `discount_campaigns`, `discount_campaign_products` (giá bán sản phẩm = giá sau
+    chiến dịch, cùng công thức SQL với `Product.salePrice` — D-30; thêm 2026-11-29), `reviews`, `orders`,
+    `order_items`, `product_options`, `product_option_values`, `product_variants`, `vouchers` (đánh giá, bán chạy,
+    biến thể, mã giảm giá — thêm 2026-12-11); chỉ ghi các bảng riêng tiền tố `chatbot_` (`database.md` 3.24, ngoài 22
+    bảng báo cáo). Lịch sử Flyway riêng `flyway_schema_history_chatbot`.
+  - Dùng chung `JWT_SECRET`; filter của chatbot kiểm `is_active` + `token_version` trong `users` giống backend nên
+    đăng xuất ở backend là token mất hiệu lực ở chatbot. Chỉ **CUSTOMER** chat; tài liệu do **ADMIN** quản lý.
+  - LLM **không viết SQL**. LLM chỉ gọi tool có tham số định kiểu (tìm sản phẩm, xem combo, tư vấn chuyến đi, tìm
+    tài liệu); tool chạy query cố định. Giá/tồn kho trong câu trả lời luôn lấy từ DB.
+  - Tư vấn combo dùng **combo admin dựng trong DB**; mức phù hợp (số người, loại chuyến, mùa, món còn thiếu) được tính
+    **mỗi lần khách hỏi** từ thành phần + tên/mô tả combo, không lưu bảng phụ. Thiếu thì bổ sung sản phẩm lẻ trong
+    ngân sách còn lại; việc chọn món và cộng tiền làm bằng code Java, không để LLM tính.
+  - Hội thoại bot lưu ở `chatbot_conversations`/`chatbot_messages`, tách khỏi `support_messages` (D-05 không đổi).
+  - Tài liệu (RAG): chia đoạn ~`chunk-size` token; đoạn sau ghép ~`chunk-overlap` token đuôi đoạn trước (trọn câu,
+    chỉ cùng trang / trang liền kề) để ý ở ranh giới không bị cắt đôi; văn bản đem embed có thêm dòng "Tài liệu: <tiêu
+    đề>", nội dung lưu giữ nguyên (thêm 2026-12-11 — Spring AI 1.1 `TokenTextSplitter` không có overlap). Tài liệu nạp
+    trước đó cần "Nạp lại" mới có; đổi tiêu đề cũng cần "Nạp lại" để vector cập nhật.
+- **Lý do:** dùng chung DB thì giá, tồn kho, combo mới luôn đúng ngay, không phải đồng bộ; service riêng thì nhóm
+  không phải chờ và chatbot không cần `OPENAI_API_KEY` để backend chạy.
+- **Lộ trình gộp:** chuyển package vào `backend/`, migration chatbot thành `V<n>__chatbot.sql`, bỏ filter JWT chép
+  lại, đọc catalog qua service public của `catalog`/`combo` (cần chủ module thêm hàm), lấy giá qua `PricingService` thay cho công thức SQL chép lại.
+- **Phương án khác:** module trong backend ngay (phải chờ/đụng code chung); DB bản sao (giá/tồn kho lệch, phải đồng
+  bộ); text-to-SQL (rủi ro bảo mật, kết quả khó kiểm).
+
+### 2026-10-25 — D-48: Nâng Spring Boot 3.3.0 → 3.5.16; PostgreSQL dùng image có pgvector
+- **Bối cảnh:** chatbot AI (FR-28, D-49) dùng Spring AI. Spring AI 1.x chạy trên Spring Boot 3.5; Spring AI 2.0 đòi
+  Spring Boot 4 (Spring Framework 7, Jackson 3) — đổi lớn, không đáng cho đồ án. Embedding cần extension pgvector.
+- **Quyết định:**
+  - `spring-boot-starter-parent` 3.5.16; springdoc 2.8.17 (bản 2.6 làm Swagger lỗi `NoSuchMethodError` với
+    Spring Framework 6.2). Không lên Boot 4.
+  - PostgreSQL giữ bản 16, đổi image `postgres:16` → `pgvector/pgvector:pg16` (cùng PostgreSQL 16 + extension
+    `vector`) ở compose, Testcontainers và CI. Volume dữ liệu cũ dùng tiếp được, không cần dump/restore.
+- **Đã kiểm:** 123/123 test backend trên Boot 3.5.16 với `postgres:16`, `pgvector/pgvector:pg16` và `pg18`; chạy app
+  với seed V1–V4: health UP, Swagger 200, API sản phẩm/combo đúng, `CREATE EXTENSION vector` chạy được. Đối chiếu
+  thay đổi của Boot 3.4/3.5 (graceful shutdown mặc định, `@MockBean` deprecated, validate `@ConfigurationProperties`
+  lồng nhau cần `@Valid`, chỉ còn bean `applicationTaskExecutor`…): code hiện có không bị ảnh hưởng.
+- **Đã kiểm lại 2026-11-29** (trước khi merge `dev` @ `e27666c`): 661/661 test backend trên Boot 3.5.16 + image
+  `pgvector/pgvector:pg16` (code mới: biến thể, đánh giá, khuyến mãi, đơn hàng, GHN, VNPay, thông báo, chat hỗ trợ).
+- **Còn lại:** 4 cảnh báo deprecation `Specification.where(...)` (catalog, combo) — vẫn chạy; chủ module đổi sang
+  `Specification.allOf(...)` khi tiện.
+
 ## Yêu thích (2026-11-27)
 
 ### 2026-11-27 — D-47: Trạng thái yêu thích lấy qua `/users/me/favorites/ids`, không gắn vào trang chi tiết

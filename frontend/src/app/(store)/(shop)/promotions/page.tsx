@@ -21,7 +21,6 @@ export default async function PromotionsPage() {
         guide={null}
         products={page.products}
         bottomHtml={null}
-        commentsKey="promotions"
         priceFilter
         pageSize={24}
         hideSaleFilter
