@@ -108,13 +108,26 @@ export function DocumentDetailView({ id }: { id: number }) {
           </>
         }
       />
+      {/* Bot dùng chunk đã có (chunkCount > 0) kể cả khi đang nạp lại / nạp lại lỗi — D-53 */}
       {doc.status === "FAILED" && (
         <Alert
           type="error"
           showIcon
           style={{ marginBottom: 16 }}
-          message="Xử lý tài liệu lỗi — chatbot chưa dùng được tài liệu này"
+          message={
+            doc.chunkCount > 0
+              ? `Xử lý tài liệu lỗi — chatbot đang dùng bản trước (${doc.chunkCount} đoạn)`
+              : "Xử lý tài liệu lỗi — chatbot chưa dùng được tài liệu này"
+          }
           description={doc.errorMessage}
+        />
+      )}
+      {processing && doc.chunkCount > 0 && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={`Đang nạp lại — trong lúc chờ, chatbot vẫn dùng bản trước (${doc.chunkCount} đoạn)`}
         />
       )}
       <Row gutter={[16, 16]}>

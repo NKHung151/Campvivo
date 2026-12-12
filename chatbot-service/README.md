@@ -31,6 +31,10 @@ sau khi có key); tìm sản phẩm vẫn chạy bằng chữ.
 `sample-docs/` có 3 tài liệu Markdown (đổi trả/bảo hành, giao hàng/thanh toán, hướng dẫn chọn đồ) — nội dung MẪU khớp
 cấu hình hiện tại; tải lên ở trang admin.
 
+Đoạn tài liệu có chồng lấn (`app.chatbot.knowledge.chunk-overlap`) và vector có kèm tiêu đề tài liệu từ 2026-12-11.
+Tài liệu đã nạp trước đó vẫn dùng được; muốn áp dụng thì bấm **"Nạp lại"** từng tài liệu ở trang admin (không tự nạp lại
+hàng loạt lúc khởi động để khỏi tốn hạn mức OpenAI). Đổi tiêu đề tài liệu cũng cần "Nạp lại".
+
 ## Test
 
 ```bash
@@ -46,7 +50,13 @@ Khi backend + chatbot đang chạy có key và đã nạp `sample-docs/`:
 
 ```bash
 node chatbot-service/eval/run-eval.mjs            # tài khoản mẫu customer@campvivo.local
+EVAL_ONLY=7,11 node chatbot-service/eval/run-eval.mjs           # chỉ chạy câu 7, 11 → report-<ngày>-partial.md
+CHATBOT_URL=http://localhost:8091/api node chatbot-service/eval/run-eval.mjs   # chạy trên bản chatbot khác cổng
 ```
+
+Một lượt đủ 55 câu (một số câu hỏi 2–3 tin) tốn ~70 tin; chạy nhiều lượt trong ngày sẽ chạm giới hạn 200 tin/ngày của
+tài khoản (eval chờ tới hôm sau) → chạy bản thử với `--app.chatbot.rate-limit.per-day=2000`. Xem tham số model gọi
+tool: `--logging.level.vn.campvivo.chatbot.tools=DEBUG`.
 
 30 câu (`eval/questions.json`: tư vấn chuyến đi, tra sản phẩm, hỏi tài liệu, hỏi lại khi thiếu thông tin, từ chối
 ngoài phạm vi) → báo cáo `eval/report-<ngày>.md` (tỷ lệ đạt, thời gian, token, số tiền cần xem lại).

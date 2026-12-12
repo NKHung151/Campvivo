@@ -62,6 +62,8 @@ app:
   chatbot:
     message-max-length: 1000
     history-size: 20
+    # Tổng ký tự lịch sử gửi kèm cho model; vượt thì bỏ cặp hỏi–đáp cũ nhất (D-53)
+    history-max-chars: 8000
     max-tool-calls: 5
     rate-limit:
       per-minute: 20
@@ -69,7 +71,13 @@ app:
     knowledge:
       max-file-size: 10MB
       chunk-size: 600
+      # Token đuôi đoạn trước ghép vào đầu đoạn sau để ý ở ranh giới không bị cắt đôi (≈15% chunk-size)
+      chunk-overlap: 100
       top-k: 5
       similarity-threshold: 0.3
     embedding:
       refresh-interval: 10m
+    catalog:
+      # Tìm sản phẩm theo câu tìm: lọc liên quan trước, sắp xếp sau (D-51). Chỉnh ngưỡng theo kết quả eval
+      min-relevance: 0.3
+      relevance-pool: 40

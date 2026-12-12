@@ -8,7 +8,8 @@ import vn.campvivo.chatbot.knowledge.KnowledgeModels.RetrievalHit;
 import java.util.List;
 
 /**
- * Truy hồi đoạn tài liệu liên quan tới câu hỏi (top-k, lọc theo ngưỡng). Chỉ tài liệu đang bật và READY.
+ * Truy hồi đoạn tài liệu liên quan tới câu hỏi (top-k, lọc theo ngưỡng). Chỉ tài liệu đang bật và đã có chunk — đang
+ * nạp lại hoặc nạp lại lỗi thì dùng bản trước (D-53).
  */
 @Service
 public class KnowledgeSearch {

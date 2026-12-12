@@ -33,7 +33,9 @@ public class KnowledgeTools {
     @Tool(name = "searchKnowledge", description = """
             Tra cứu tài liệu của cửa hàng Campvivo (chính sách đổi trả, bảo hành, giao hàng, thanh toán, hướng dẫn \
             chọn và dùng đồ dã ngoại, kiến thức cắm trại...). BẮT BUỘC dùng trước khi trả lời câu hỏi về chính sách \
-            hoặc kiến thức. Trả về các đoạn trích kèm tên tài liệu và trang để trích nguồn.""")
+            hoặc kiến thức, và câu hỏi cửa hàng có / không có dịch vụ gì (cho thuê, sửa chữa, lắp đặt, xuất hoá \
+            đơn...) — KHÔNG tự trả lời "không có" khi chưa tra. Trả về các đoạn trích kèm tên tài liệu và trang (nếu \
+            có) để trích nguồn.""")
     public Object searchKnowledge(@ToolParam(description = "Câu hỏi hoặc từ khoá cần tra, tiếng Việt") String query,
                                   ToolContext toolContext) {
         ToolSession session = ToolSession.from(toolContext);

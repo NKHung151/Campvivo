@@ -53,6 +53,11 @@ public class MessageRepository {
                 .query(mapper).single();
     }
 
+    /** Xoá tin USER của lượt hỏi không có câu trả lời (model lỗi / khách bấm Dừng) — D-53. */
+    public void delete(long id) {
+        jdbc.sql("DELETE FROM chatbot_messages WHERE id = ?").param(id).update();
+    }
+
     public List<MessageResponse> list(UUID conversationId) {
         return jdbc.sql("""
                         SELECT id, role, content, cards::text AS cards, sources::text AS sources, created_at

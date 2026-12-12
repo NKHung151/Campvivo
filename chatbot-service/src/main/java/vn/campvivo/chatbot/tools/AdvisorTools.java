@@ -4,7 +4,8 @@ import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
-import vn.campvivo.chatbot.advisor.AdvisorModels.PlanKind;
+import vn.campvivo.chatbot.advisor.AdvisorModels.ComboPick;
+import vn.campvivo.chatbot.advisor.AdvisorModels.PlanGoal;
 import vn.campvivo.chatbot.advisor.AdvisorModels.PlanLine;
 import vn.campvivo.chatbot.advisor.AdvisorModels.TripAdvice;
 import vn.campvivo.chatbot.advisor.AdvisorModels.TripNeed;
@@ -35,19 +36,31 @@ public class AdvisorTools {
     public record LineView(String item, String productSlug, String productName, int quantity, long unitPrice,
                            long lineTotal, String reason) {}
 
-    public record PlanView(String type, String comboSlug, String comboName, Long comboPrice, Integer comboFitsPeople,
+    /** Một combo trong phương án: `quantity` bộ, `subtotal` = giá × số bộ. */
+    public record ComboLineView(String slug, String name, long price, String priceText, int quantity,
+                                long subtotal, String subtotalText) {}
+
+    /**
+     * `label`: "Đầy đủ nhất trong ngân sách" | "Tiết kiệm nhất (chỉ đồ cần thiết)" | "Chỉ mua lẻ". `surplus`: phần combo
+     * thừa so với nhu cầu. `savingsVsRetailText`: tiết kiệm nhờ mua combo thay vì mua lẻ thành phần. Tiền đã tính sẵn.
+     */
+    public record PlanView(String label, List<ComboLineView> combos, Integer comboFitsPeople,
                            List<String> comboAlreadyCovers, List<LineView> addOns, long total, String totalText,
                            long remainingBudget, boolean enoughForEssentials, List<String> missingEssentials,
-                           List<String> skippedOptional) {}
+                           List<String> skippedOptional, List<String> surplus, String savingsVsRetailText) {}
 
     public record AdviceView(String trip, int people, long budget, String budgetText, List<PlanView> plans,
                              Long minimumBudgetForEssentials, List<String> essentialsOutOfStock,
                              List<String> skippedBecauseCustomerHasIt, String guidance) {}
 
     @Tool(name = "recommendForTrip", description = """
-            Tư vấn đồ cho một chuyến đi theo số người và ngân sách: chọn combo có sẵn của cửa hàng khớp nhất, rồi đề \
-            xuất thêm sản phẩm lẻ cho phần còn thiếu, tổng tiền không vượt ngân sách. Chỉ gọi khi đã biết số người và \
-            ngân sách (thiếu thì hỏi khách trước). Trả về tối đa 3 phương án đã tính sẵn tiền — KHÔNG tự cộng lại.""")
+            Tư vấn đồ cho một chuyến đi theo số người và ngân sách: chọn combo có sẵn của cửa hàng (có thể nhiều bộ \
+            hoặc ghép 2 combo nếu rẻ hơn), rồi đề xuất thêm sản phẩm lẻ cho phần còn thiếu, tổng tiền không vượt ngân \
+            sách. Thiếu số người hoặc ngân sách thì hỏi khách trước. ĐÃ CÓ ĐỦ hai thông tin này thì GỌI NGAY, kể cả câu \
+            "có đủ không" — KHÔNG hỏi thêm số đêm / mùa / loại chuyến: suy tripType từ câu của khách (cắm trại → \
+            CAMPING, đi biển / đi bơi → BEACH, không rõ → CAMPING), không nói số đêm → 1. "Một mình", "cho bé" = 1 \
+            người. Không dùng để trả lời câu hỏi về một combo cụ thể, kể cả "combo X rẻ hơn mua lẻ bao nhiêu" (dùng searchCombos / getComboDetail, đã có savingsText). Trả về tối đa 3 phương án \
+            đã tính sẵn tiền (đầy đủ nhất / tiết kiệm nhất / chỉ mua lẻ) — KHÔNG tự cộng lại.""")
     public Object recommendForTrip(
             @ToolParam(description = "Số người đi (1-30)") Integer people,
             @ToolParam(description = "Ngân sách tối đa, VND (vd. 8 triệu = 8000000)") Long budget,
@@ -80,12 +93,13 @@ public class AdvisorTools {
         return view(advice);
     }
 
+    /** Thẻ: phương án đầu (combo × số bộ + món mua thêm) là đề xuất; combo của phương án khác chỉ là gợi ý. */
     private static void collectCards(TripAdvice advice, ToolSession session) {
         for (int i = 0; i < advice.plans().size(); i++) {
             TripPlan plan = advice.plans().get(i);
             boolean best = i == 0;
-            if (plan.combo() != null) {
-                ChatCard card = ChatCard.combo(plan.combo(), 1, plan.comboCovers().isEmpty() ? null
+            for (ComboPick pick : plan.combos()) {
+                ChatCard card = ChatCard.combo(pick.combo(), pick.quantity(), plan.comboCovers().isEmpty() ? null
                         : "Combo đã gồm: " + String.join(", ", plan.comboCovers()).toLowerCase(Locale.ROOT));
                 if (best) {
                     session.recommend(card);
@@ -109,8 +123,9 @@ public class AdvisorTools {
                     + "hoặc bỏ bớt món."
                     : "Có món cần thiết đang hết hàng; hãy nói rõ với khách.";
         } else {
-            guidance = "Giới thiệu phương án đầu tiên trước (nói rõ phần nào có trong combo, phần nào mua thêm, "
-                    + "tổng tiền), sau đó nhắc ngắn gọn phương án khác nếu có.";
+            guidance = "Giới thiệu phương án đầu tiên trước: combo nào × mấy bộ, combo đã gồm gì, mua thêm món nào, tổng "
+                    + "tiền, còn dư, tiết kiệm so với mua lẻ, đồ thừa (surplus) nếu có. Sau đó nhắc ngắn phương án tiết "
+                    + "kiệm nhất (tổng tiền, khác gì) và phương án khác nếu có.";
         }
         return new AdviceView(a.tripLabel(), a.people(), a.budget(), TextUtil.formatVnd(a.budget()), plans,
                 a.minimumBudget(), a.unavailableRequired(), a.ignoredBecauseOwned(), guidance);
@@ -118,12 +133,22 @@ public class AdvisorTools {
 
     private static PlanView planView(TripPlan p) {
         List<LineView> lines = p.lines().stream().map(AdvisorTools::lineView).toList();
-        boolean combo = p.kind() == PlanKind.COMBO_PLUS_PRODUCTS;
-        return new PlanView(combo ? "Combo + mua thêm" : "Chỉ mua lẻ",
-                combo ? p.combo().slug() : null, combo ? p.combo().name() : null,
-                combo ? p.combo().price() : null, p.comboPeople(), p.comboCovers(), lines, p.total(),
+        List<ComboLineView> combos = p.combos().stream().map(c -> new ComboLineView(c.combo().slug(),
+                c.combo().name(), c.combo().price(), TextUtil.formatVnd(c.combo().price()), c.quantity(), c.price(),
+                TextUtil.formatVnd(c.price()))).toList();
+        return new PlanView(label(p.goal()), combos, p.comboPeople(), p.comboCovers(), lines, p.total(),
                 TextUtil.formatVnd(p.total()), p.remaining(), p.coversRequired(), p.missingRequired(),
-                p.skippedOptional());
+                p.skippedOptional(), p.surplus(),
+                p.savingsVsRetail() > 0 ? TextUtil.formatVnd(p.savingsVsRetail()) : null);
+    }
+
+    private static String label(PlanGoal goal) {
+        return switch (goal) {
+            case FULLEST -> "Đầy đủ nhất trong ngân sách";
+            case CHEAPEST -> "Tiết kiệm nhất (chỉ đồ cần thiết)";
+            case PRODUCTS_ONLY -> "Chỉ mua lẻ";
+            case WITH_COMBO -> "Có dùng combo (đắt hơn mua lẻ)";
+        };
     }
 
     private static LineView lineView(PlanLine l) {

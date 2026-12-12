@@ -17,6 +17,19 @@ KHÔNG sửa/xoá dòng cũ — chỉ thêm dòng mới lên đầu danh sách b
 
 ---
 
+### 2026-12-12 — Nguyen Nhu Khanh + Claude Code — chatbot giai đoạn B (chất lượng trả lời / tư vấn)
+- Đã làm (nhánh `feature/chatbot-quality` từ `origin/feature/storefront-fe` @57e01f3, CHƯA commit — người dùng tự
+  commit khi xong B): B1 tìm "đắt/rẻ/mới nhất trong loại" lọc liên quan trước (D-51); B2 `productStats`,
+  `activePromotions`, đánh giá / bán chạy, tiết kiệm combo; B4 tư vấn nhiều bộ combo / ghép 2 combo, 3 phương án (D-52);
+  B5 tin lỗi/huỷ không lưu, `CHAT_BUSY`, khôi phục tài liệu PROCESSING, giữ bản cũ khi nạp lại lỗi, lịch sử kèm sản
+  phẩm đã gợi ý (D-53); B7 chia đoạn có overlap ~100 token + tiêu đề khi embed; B3 lọc thông số người / trọng lượng /
+  dung tích / nhiệt độ lúc hỏi + sort LIGHTEST (D-54); B6 eval OpenAI thật 51/55 → **55/55** (hai lượt cuối), sửa prompt,
+  mô tả tool, thông báo tool, combo phủ ≥ 2 loại đồ. agent-lint xanh; agent-test: backend + chatbot xanh, `next build`
+  lỗi EPERM do dev server frontend đang giữ `.next` (tsc sạch) — chạy lại khi tắt dev server.
+- Còn dang dở / TODO tiếp theo: commit + PR; báo cáo cập nhật theo bảng "Ảnh hưởng tới báo cáo" trong plan; DB local:
+  "Nạp lại" tài liệu cũ để có overlap; chiến dịch giảm giá seed đã hết hạn nên "đang giảm giá gì" trả "không có".
+- Plan liên quan: .agents/plans/active/chatbot-v2.md
+
 ### 2026-12-04 — Nguyen Khai Hung + Claude Code — cửa hàng chỉ dùng DB (D-50) + sửa lỗi tồn kho
 - Đã làm (nhánh `feature/storefront-fe`, CHƯA commit): plan `.agents/plans/active/storefront-db-only.md`.
   - Backend: sửa xuất kho biến thể dưới số đang giữ chỗ (trước 500, nay 400 `INVALID_STOCK_ADJUSTMENT` + test);

@@ -60,6 +60,7 @@ export function DocumentEditModal({
         <Form.Item
           name="title"
           label="Tiêu đề"
+          extra="Tiêu đề cũng giúp bot tìm đúng tài liệu — đổi tiêu đề thì bấm “Nạp lại” để áp dụng cho việc tìm kiếm."
           rules={[
             { required: true, whitespace: true, message: "Vui lòng nhập tiêu đề." },
             { max: 255, message: "Tiêu đề tối đa 255 ký tự." },

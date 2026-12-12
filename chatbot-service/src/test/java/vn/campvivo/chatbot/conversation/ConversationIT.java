@@ -8,10 +8,16 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockAsyncContext;
 import org.springframework.test.web.servlet.MvcResult;
 import vn.campvivo.chatbot.support.IntegrationTest;
 
+import jakarta.servlet.AsyncEvent;
+import jakarta.servlet.AsyncListener;
+
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -26,7 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * CB-21/22/23: hội thoại của khách, trả lời SSE (delta → cards → sources → done / error), lưu tin + lịch sử gửi kèm
- * cho model, giới hạn tần suất, quyền chủ hội thoại.
+ * cho model, giới hạn tần suất, quyền chủ hội thoại. D-53: lượt lỗi / bị huỷ không để lại câu hỏi, đang trả lời thì
+ * 409 CHAT_BUSY.
  */
 class ConversationIT extends IntegrationTest {
 
@@ -58,13 +65,29 @@ class ConversationIT extends IntegrationTest {
 
     /** Gửi tin và đọc toàn bộ sự kiện SSE. */
     private List<Event> send(String conversationId, String content) throws Exception {
-        MvcResult result = mvc.perform(post(BASE + "/" + conversationId + "/messages").header("Authorization", auth)
+        MvcResult result = start(conversationId, content);
+        result.getAsyncResult(10_000);
+        return parse(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    /** Gửi tin, trả về ngay khi stream đã mở (chưa đợi trả lời xong). */
+    private MvcResult start(String conversationId, String content) throws Exception {
+        return mvc.perform(post(BASE + "/" + conversationId + "/messages").header("Authorization", auth)
                         .header("Accept", ACCEPT).contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new ConversationController.SendMessageRequest(content))))
                 .andExpect(request().asyncStarted())
                 .andReturn();
-        result.getAsyncResult(10_000);
-        return parse(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    private String title(String conversationId) {
+        return jdbc.sql("SELECT title FROM chatbot_conversations WHERE id = ?").param(UUID.fromString(conversationId))
+                .query(String.class).single();
+    }
+
+    private void awaitNoMessages(String conversationId) throws Exception {
+        for (int i = 0; i < 50 && messages(conversationId).size() > 0; i++) {
+            Thread.sleep(100);
+        }
     }
 
     private List<Event> parse(String body) throws Exception {
@@ -135,7 +158,7 @@ class ConversationIT extends IntegrationTest {
     }
 
     @Test
-    void modelFailureSendsErrorEventAndKeepsOnlyTheQuestion() throws Exception {
+    void modelFailureSendsErrorEventAndRemovesTheQuestion() throws Exception {
         String id = newConversation(auth);
         chatModel.fail = true;
 
@@ -143,9 +166,75 @@ class ConversationIT extends IntegrationTest {
 
         assertThat(events).extracting(Event::name).containsExactly("error");
         assertThat(events.get(0).data().path("errorCode").asText()).isEqualTo("AI_UNAVAILABLE");
-        JsonNode saved = messages(id);
-        assertThat(saved).hasSize(1);
-        assertThat(saved.get(0).path("role").asText()).isEqualTo("USER");
+        assertThat(messages(id)).isEmpty();
+        assertThat(title(id)).isEqualTo(ConversationRepository.DEFAULT_TITLE);
+
+        // Hỏi lại thành công → lịch sử không có câu hỏi mồ côi, không tính lượt lỗi vào giới hạn
+        chatModel.fail = false;
+        send(id, "Có lều không?");
+        assertThat(messages(id)).extracting(m -> m.path("role").asText()).containsExactly("USER", "ASSISTANT");
+        assertThat(chatModel.lastPrompt.getInstructions()).hasSize(2);
+        assertThat(title(id)).isEqualTo("Có lều không?");
+    }
+
+    @Test
+    void failureAfterEarlierTurnsKeepsTheTitleAndEarlierTurns() throws Exception {
+        String id = newConversation(auth);
+        send(id, "Câu đầu tiên");
+        chatModel.reply = "";
+
+        List<Event> events = send(id, "Câu thứ hai");
+
+        assertThat(events).extracting(Event::name).containsExactly("error");
+        assertThat(messages(id)).extracting(m -> m.path("content").asText())
+                .containsExactly("Câu đầu tiên", "Xin chào, mình là trợ lý Campvivo.");
+        assertThat(title(id)).isEqualTo("Câu đầu tiên");
+    }
+
+    @Test
+    void clientDisconnectCancelsTheTurnAndSavesNothing() throws Exception {
+        String id = newConversation(auth);
+        chatModel.reply = "Mot hai ba bon nam sau bay tam chin muoi";
+        chatModel.delay = Duration.ofMillis(200);
+
+        MvcResult result = start(id, "Tư vấn lều giúp mình");
+        // Khách bấm Dừng → trình duyệt đóng kết nối → container báo lỗi cho request async
+        MockAsyncContext ctx = (MockAsyncContext) result.getRequest().getAsyncContext();
+        for (AsyncListener l : List.copyOf(ctx.getListeners())) {
+            l.onError(new AsyncEvent(ctx, new IOException("Broken pipe")));
+        }
+
+        awaitNoMessages(id);
+        Thread.sleep(2_500);  // quá thời gian model trả xong nếu không bị huỷ
+        assertThat(messages(id)).isEmpty();
+        assertThat(title(id)).isEqualTo(ConversationRepository.DEFAULT_TITLE);
+
+        // Đã giải phóng lượt → gửi tiếp được ngay
+        chatModel.delay = Duration.ZERO;
+        chatModel.reply = "Được bạn";
+        assertThat(send(id, "Hỏi lại")).extracting(Event::name).contains("done");
+    }
+
+    @Test
+    void secondMessageWhileAnsweringIsRejectedWithChatBusy() throws Exception {
+        String id = newConversation(auth);
+        String other = newConversation(auth);
+        chatModel.reply = "Mot hai ba bon nam";
+        chatModel.delay = Duration.ofMillis(150);
+
+        MvcResult first = start(id, "Câu thứ nhất");
+        for (String target : List.of(id, other)) {
+            mvc.perform(post(BASE + "/" + target + "/messages").header("Authorization", auth).header("Accept", ACCEPT)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"chen ngang\"}"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.errorCode").value("CHAT_BUSY"));
+        }
+
+        first.getAsyncResult(10_000);
+        assertThat(messages(id)).hasSize(2);
+        assertThat(messages(other)).isEmpty();
+        chatModel.delay = Duration.ZERO;
+        assertThat(send(other, "Giờ thì được")).extracting(Event::name).contains("done");
     }
 
     @Test

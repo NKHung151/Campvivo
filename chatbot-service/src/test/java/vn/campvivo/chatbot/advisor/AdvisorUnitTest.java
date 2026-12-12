@@ -1,9 +1,12 @@
 package vn.campvivo.chatbot.advisor;
 
 import org.junit.jupiter.api.Test;
+import vn.campvivo.chatbot.advisor.AdvisorModels.ComboFit;
 import vn.campvivo.chatbot.advisor.TripTemplateProperties.QuantityMode;
 import vn.campvivo.chatbot.advisor.TripTemplateProperties.Slot;
+import vn.campvivo.chatbot.catalog.AttributeParser;
 import vn.campvivo.chatbot.catalog.CatalogModels.CategoryNode;
+import vn.campvivo.chatbot.catalog.CatalogModels.ComboDetail;
 import vn.campvivo.chatbot.catalog.CatalogModels.Spec;
 
 import java.util.List;
@@ -19,12 +22,12 @@ class AdvisorUnitTest {
 
     @Test
     void readsTentCapacityFromNameOrSpecs() {
-        assertThat(CapacityParser.capacity("Lều 4 người Naturehike", List.of())).hasValue(4);
-        assertThat(CapacityParser.capacity("Lều cắm trại 2-3 người", List.of())).hasValue(3);
-        assertThat(CapacityParser.capacity("Lều 1 nguoi", List.of())).hasValue(1);
-        assertThat(CapacityParser.capacity("Lều dã ngoại", List.of(new Spec("Sức chứa", "6 người")))).hasValue(6);
-        assertThat(CapacityParser.capacity("Lều dã ngoại", List.of(new Spec("Số người", "2")))).hasValue(2);
-        assertThat(CapacityParser.capacity("Lều dã ngoại", List.of(new Spec("Chất liệu", "Polyester 210T"))))
+        assertThat(AttributeParser.people("Lều 4 người Naturehike", List.of())).hasValue(4);
+        assertThat(AttributeParser.people("Lều cắm trại 2-3 người", List.of())).hasValue(3);
+        assertThat(AttributeParser.people("Lều 1 nguoi", List.of())).hasValue(1);
+        assertThat(AttributeParser.people("Lều dã ngoại", List.of(new Spec("Sức chứa", "6 người")))).hasValue(6);
+        assertThat(AttributeParser.people("Lều dã ngoại", List.of(new Spec("Số người", "2")))).hasValue(2);
+        assertThat(AttributeParser.people("Lều dã ngoại", List.of(new Spec("Chất liệu", "Polyester 210T"))))
                 .isEmpty();
     }
 
@@ -89,4 +92,42 @@ class AdvisorUnitTest {
         return new Slot("k", "Món", List.of(), List.of(), List.of(), List.of(), true, mode, amount, groupSize, 10, List.of(),
                 List.of());
     }
+
+    private static ComboFit fit(String slug, long price, int setsInStock, Map<String, Integer> coveredPerSet) {
+        ComboDetail combo = new ComboDetail(slug.hashCode(), slug, slug, price, "Lều & Chỗ ngủ", "leu-cho-ngu",
+                setsInStock, null, "", List.of());
+        return new ComboFit(combo, coveredPerSet, null, false, true);
+    }
+
+    @Test
+    void usefulSetsAreCappedByStockBudgetAndNeed() {
+        ComboFit camp = fit("camp", 5_000_000, 5, Map.of("tent", 1, "bag", 1, "light", 1));
+        Map<String, Integer> need3 = Map.of("tent", 3, "bag", 3, "light", 1);
+        assertThat(ComboBundle.maxUsefulSets(camp, need3, 100_000_000)).isEqualTo(3);   // theo nhu cầu (3 lều)
+        assertThat(ComboBundle.maxUsefulSets(camp, need3, 11_000_000)).isEqualTo(2);    // theo ngân sách
+        assertThat(ComboBundle.maxUsefulSets(fit("camp", 5_000_000, 1, Map.of("tent", 1)), need3, 100_000_000))
+                .isEqualTo(1);                                                            // theo số bộ còn
+        assertThat(ComboBundle.maxUsefulSets(camp, Map.of("stove", 1), 100_000_000)).isZero(); // không phủ gì cần
+    }
+
+    @Test
+    void candidatesIncludeEverySetCountAndAffordablePairsWithSummedCoverage() {
+        ComboFit camp = fit("camp", 5_000_000, 5, Map.of("tent", 1, "bag", 1));
+        ComboFit cook = fit("cook", 1_000_000, 5, Map.of("stove", 1, "tent", 1));
+        Map<String, Integer> need = Map.of("tent", 2, "bag", 2, "stove", 1);
+        Map<String, Boolean> required = Map.of("tent", true, "bag", true, "stove", false);
+
+        List<ComboBundle> all = ComboBundle.candidates(List.of(camp, cook), need, required, 7_000_000);
+        assertThat(all).extracting(ComboBundle::key)
+                .contains("camp×1", "cook×1", "cook×2", "camp×1+cook×1", "camp×1+cook×2")
+                .doesNotContain("camp×2")                    // 10.000.000đ > ngân sách
+                .allSatisfy(k -> assertThat(k).doesNotContain("cook×3"));
+        assertThat(all).allSatisfy(b -> assertThat(b.price()).isLessThanOrEqualTo(7_000_000L));
+
+        ComboBundle pair = all.stream().filter(b -> b.key().equals("camp×1+cook×2")).findFirst().orElseThrow();
+        assertThat(pair.covered()).containsEntry("tent", 3).containsEntry("bag", 1).containsEntry("stove", 2);
+        assertThat(pair.price()).isEqualTo(7_000_000L);
+        assertThat(ComboBundle.NONE.covered()).isEmpty();
+    }
 }
+

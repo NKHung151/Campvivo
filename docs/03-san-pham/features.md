@@ -281,15 +281,25 @@ xem BR-xx trong `database.md`.
 
 ### FR-28 Chatbot AI (Tier 3, D-49)
 - **Ai dùng:** chỉ Customer đã đăng nhập. Admin quản lý tài liệu cho bot ở `/admin/chatbot/documents`.
-- **Hỏi theo tài liệu:** bot tìm đoạn liên quan trong tài liệu đang bật và đã xử lý xong (`READY`), trả lời kèm nguồn
-  (tên tài liệu, trang). Admin tắt/xoá/thay tài liệu thì từ câu hỏi sau bot dùng nội dung mới.
-- **Hỏi về sản phẩm:** bot tự tra DB qua tool (theo tầm giá, danh mục, thương hiệu, còn hàng, so sánh) — không đoán giá;
-  câu trả lời kèm thẻ sản phẩm/combo (ảnh, giá, link).
+- **Hỏi theo tài liệu:** bot tìm đoạn liên quan trong tài liệu đang bật và đã có nội dung xử lý xong, trả lời kèm
+  nguồn (tên tài liệu, trang). Admin tắt/xoá tài liệu thì từ câu hỏi sau bot không dùng nữa; thay file / nạp lại thì bot
+  dùng bản trước cho tới khi nạp xong, nạp lại lỗi vẫn giữ bản trước (D-53).
+- **Hỏi về sản phẩm:** bot tự tra DB qua tool (theo loại hàng, tầm giá, thương hiệu, còn/hết hàng, đang giảm giá, so
+  sánh) — không đoán giá; giá là giá bán sau khuyến mãi. Câu "đắt nhất / rẻ nhất / mới nhất" của một loại hàng xếp trong
+  đúng loại đó (D-51); khách muốn liệt kê thì bot nói tổng số mẫu. Bot còn trả lời: có bao nhiêu mẫu / khoảng giá / giá
+  trung bình / các hãng của một loại hàng; lọc theo thông số — lều cho N người, trọng lượng tối đa, dung tích tối
+  thiểu, túi ngủ chịu được nhiệt độ, nhẹ nhất (D-54; mẫu không ghi thông số thì bot nói rõ, không đoán); mẫu được đánh giá cao nhất, bán chạy nhất; còn màu / size nào; combo nào chứa
+  một sản phẩm và tiết kiệm bao nhiêu so với mua lẻ; so sánh theo tên sản phẩm; chiến dịch và mã giảm giá công khai đang
+  dùng được (chỉ giới thiệu, không áp mã). Câu trả lời kèm thẻ sản phẩm/combo (ảnh, giá, link).
 - **Tư vấn chuyến đi:** khách nêu số người, ngân sách, loại chuyến (cắm trại, leo núi trong ngày/qua đêm, đi biển…), số
-  đêm. Bot chọn combo admin dựng khớp nhất (còn bộ), đánh giá ngay lúc hỏi từ thành phần + tên/mô tả combo; còn thiếu
-  thì đề xuất thêm sản phẩm lẻ trong ngân sách còn lại; tổng tiền không vượt ngân sách. Không combo nào hợp thì ráp
-  bằng sản phẩm lẻ và nói rõ.
-- **Hội thoại:** khách có nhiều hội thoại, xem lại, xoá được; câu trả lời hiện dần (SSE).
+  đêm. Bot xét combo admin dựng (còn bộ), đánh giá ngay lúc hỏi từ thành phần + tên/mô tả combo, có thể mua nhiều bộ
+  hoặc ghép 2 combo; còn thiếu thì thêm sản phẩm lẻ; tổng tiền không vượt ngân sách (D-52). Đưa tối đa 3 phương án: đầy
+  đủ nhất trong ngân sách, tiết kiệm nhất (chỉ đồ cần thiết), chỉ mua lẻ / có dùng combo — kèm số bộ combo, đồ thừa và
+  tiền tiết kiệm so với mua lẻ. Combo không được ưu tiên khi mua lẻ rẻ hơn; combo chỉ phủ 1 loại đồ cần thì không đưa
+  thành phương án.
+- **Hội thoại:** khách có nhiều hội thoại, xem lại, xoá được; câu trả lời hiện dần (SSE). Hỏi tiếp theo ngữ cảnh ("cái
+  thứ 2 còn màu khác không") được — bot nhớ các sản phẩm vừa gợi ý (không nhớ giá, cần thì tra lại). Bấm Dừng → bot
+  ngừng trả lời, câu hỏi đó không được lưu.
 - **Ngoại lệ:**
   - Chưa đăng nhập → widget mời đăng nhập; API trả 401. Role khác Customer → 403, widget không hiện.
   - Thiếu số người hoặc ngân sách khi xin tư vấn → bot hỏi lại, không tự đoán.
@@ -297,5 +307,7 @@ xem BR-xx trong `database.md`.
   - Câu hỏi ngoài phạm vi đồ dã ngoại / cửa hàng → bot từ chối lịch sự.
   - Ngân sách thấp hơn mức tối thiểu cho đủ đồ bắt buộc → bot báo số tiền tối thiểu cần.
   - Gửi quá nhanh/quá nhiều → 429 `CHAT_RATE_LIMITED`; tin quá dài → 400 `VALIDATION_ERROR`.
-  - Dịch vụ AI lỗi → sự kiện `error` `AI_UNAVAILABLE`, khách thử lại được; tin lỗi không được lưu.
+  - Dịch vụ AI lỗi → sự kiện `error` `AI_UNAVAILABLE`, khách thử lại được; cả câu hỏi lẫn câu trả lời dở đều không
+    được lưu, không tính vào giới hạn tần suất (D-53).
+  - Gửi tin khi bot còn đang trả lời tin trước (tab khác) → 409 `CHAT_BUSY`.
   - Tài liệu PDF chỉ có ảnh (scan) → `FAILED` "Không trích được chữ".

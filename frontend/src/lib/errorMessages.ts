@@ -59,6 +59,7 @@ const BACKEND_MESSAGES: Record<string, string> = {
   UNSUPPORTED_FILE_TYPE: "Chỉ nhận tài liệu PDF, Word (.docx), .txt hoặc .md.",
   DOCUMENT_DUPLICATE: "Tài liệu này đã được tải lên trước đó.",
   DOCUMENT_PROCESSING: "Tài liệu đang được xử lý. Vui lòng đợi xử lý xong.",
+  CHAT_BUSY: "Trợ lý đang trả lời tin nhắn trước của bạn. Vui lòng đợi trả lời xong rồi gửi tiếp.",
   AI_UNAVAILABLE: "Trợ lý ảo đang tạm thời gián đoạn. Vui lòng thử lại sau.",
 };
 

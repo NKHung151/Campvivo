@@ -20,6 +20,7 @@ public enum ErrorCode {
     FILE_TOO_LARGE(HttpStatus.BAD_REQUEST, "Tài liệu vượt quá dung lượng cho phép."),
     DOCUMENT_DUPLICATE(HttpStatus.CONFLICT, "Tài liệu này đã được tải lên trước đó."),
     DOCUMENT_PROCESSING(HttpStatus.CONFLICT, "Tài liệu đang được xử lý. Vui lòng đợi xử lý xong."),
+    CHAT_BUSY(HttpStatus.CONFLICT, "Trợ lý đang trả lời tin nhắn trước của bạn. Vui lòng đợi trả lời xong rồi gửi tiếp."),
     CHAT_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Bạn gửi tin nhắn quá nhanh. Vui lòng đợi một chút rồi thử lại."),
     AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Trợ lý ảo đang tạm thời gián đoạn. Vui lòng thử lại sau.");
 

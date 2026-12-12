@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import vn.campvivo.chatbot.catalog.CatalogModels.ProductDetail;
 import vn.campvivo.chatbot.catalog.CatalogModels.ProductFilter;
 import vn.campvivo.chatbot.catalog.CatalogModels.ProductSort;
+import vn.campvivo.chatbot.catalog.CatalogModels.StockStatus;
 import vn.campvivo.chatbot.catalog.CatalogReadPort;
 import vn.campvivo.chatbot.support.FakeEmbeddingModel;
 import vn.campvivo.chatbot.support.IntegrationTest;
@@ -60,7 +61,7 @@ class ItemEmbeddingJobIT extends IntegrationTest {
         // Tìm bằng vector: sản phẩm giống câu hỏi nhất lên đầu
         String query = "Lều 1 người Coleman Instant up Dome";
         List<ProductDetail> found = catalog.searchProducts(new ProductFilter(query, FakeEmbeddingModel.vector(query),
-                null, null, null, null, null, false, ProductSort.RELEVANCE, 3));
+                null, null, null, null, null, StockStatus.ALL, false, ProductSort.RELEVANCE, 3));
         assertThat(found.get(0).card().name()).contains("Coleman Instant up Dome");
     }
 

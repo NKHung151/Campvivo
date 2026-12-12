@@ -174,8 +174,13 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
         });
       }
     } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") return;
-      // Lỗi trước khi bot trả lời (hết lượt, quá dài...): bỏ tin vừa thêm, trả lại chữ vào ô nhập
+      // Bấm Dừng: server huỷ lượt hỏi và không lưu câu hỏi (D-53) → bỏ tin vừa thêm, trả lại chữ vào ô nhập
+      if (e instanceof DOMException && e.name === "AbortError") {
+        setMessages((ms) => ms.filter((m) => m.id > 0));
+        setInput(content);
+        return;
+      }
+      // Lỗi trước khi bot trả lời (hết lượt, đang bận, quá dài...): bỏ tin vừa thêm, trả lại chữ vào ô nhập
       setMessages((ms) => ms.filter((m) => m.id > 0));
       setInput(content);
       setError(getErrorMessage(e));
@@ -190,7 +195,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
   const retry = () => {
     if (!lastFailed) return;
     const text = lastFailed;
-    // Tin lỗi đã được lưu ở server: hiển thị lại sau khi bot trả lời
+    // Lượt lỗi không được lưu ở server (D-53): bỏ tin USER đang hiển thị, gửi lại như tin mới
     setMessages((ms) => (ms.length > 0 && ms[ms.length - 1].role === "USER" && ms[ms.length - 1].content === text ? ms.slice(0, -1) : ms));
     void send(text);
   };

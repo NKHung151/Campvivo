@@ -3,6 +3,7 @@ package vn.campvivo.chatbot.advisor;
 import org.springframework.stereotype.Component;
 import vn.campvivo.chatbot.advisor.AdvisorModels.ComboFit;
 import vn.campvivo.chatbot.advisor.TripTemplateProperties.QuantityMode;
+import vn.campvivo.chatbot.catalog.AttributeParser;
 import vn.campvivo.chatbot.catalog.CatalogModels.ComboDetail;
 import vn.campvivo.chatbot.catalog.CatalogModels.ComboItem;
 
@@ -66,6 +67,6 @@ public class ComboFitAnalyzer {
     }
 
     static int tentCapacity(ComboItem item) {
-        return CapacityParser.capacity(item.productName(), item.specs()).orElse(DEFAULT_TENT_CAPACITY);
+        return AttributeParser.people(item.productName(), item.specs()).orElse(DEFAULT_TENT_CAPACITY);
     }
 }

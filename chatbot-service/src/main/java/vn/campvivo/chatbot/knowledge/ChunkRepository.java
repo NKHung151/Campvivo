@@ -11,7 +11,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Bảng `chatbot_document_chunks`. Truy hồi chỉ lấy chunk của tài liệu đang bật và READY (database.md 3.24).
+ * Bảng `chatbot_document_chunks`. Truy hồi lấy chunk của tài liệu đang bật và đã có chunk (database.md 3.24, D-53):
+ * chunk chỉ được thay trong một transaction khi nạp xong, nên lúc tài liệu đang nạp lại (PROCESSING) hoặc nạp lại lỗi
+ * (FAILED) bot vẫn dùng bản trước.
  */
 @Repository
 public class ChunkRepository {
@@ -48,7 +50,7 @@ public class ChunkRepository {
                 .list();
     }
 
-    /** Các chunk gần nhất với vector câu hỏi, chỉ của tài liệu đang dùng; score = 1 − khoảng cách cosine. */
+    /** Các chunk gần nhất với vector câu hỏi, chỉ của tài liệu đang bật; score = 1 − khoảng cách cosine. */
     public List<RetrievalHit> nearest(float[] queryEmbedding, int topK) {
         String q = PgVector.toLiteral(queryEmbedding);
         return jdbc.sql("""
@@ -56,7 +58,7 @@ public class ChunkRepository {
                                1 - (ch.embedding <=> CAST(:q AS vector)) AS score
                         FROM chatbot_document_chunks ch
                         JOIN chatbot_documents d ON d.id = ch.document_id
-                        WHERE d.is_active AND d.status = 'READY'
+                        WHERE d.is_active AND d.chunk_count > 0
                         ORDER BY ch.embedding <=> CAST(:q AS vector)
                         LIMIT :k
                         """)

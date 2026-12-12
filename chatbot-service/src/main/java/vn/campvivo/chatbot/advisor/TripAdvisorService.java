@@ -2,20 +2,19 @@ package vn.campvivo.chatbot.advisor;
 
 import org.springframework.stereotype.Service;
 import vn.campvivo.chatbot.advisor.AdvisorModels.ComboFit;
-import vn.campvivo.chatbot.advisor.AdvisorModels.PlanKind;
-import vn.campvivo.chatbot.advisor.AdvisorModels.PlanLine;
+import vn.campvivo.chatbot.advisor.AdvisorModels.PlanGoal;
 import vn.campvivo.chatbot.advisor.AdvisorModels.TripAdvice;
 import vn.campvivo.chatbot.advisor.AdvisorModels.TripNeed;
 import vn.campvivo.chatbot.advisor.AdvisorModels.TripPlan;
+import vn.campvivo.chatbot.advisor.TripPlanner.Option;
 import vn.campvivo.chatbot.advisor.TripTemplateProperties.QuantityMode;
 import vn.campvivo.chatbot.advisor.TripTemplateProperties.TripTemplate;
+import vn.campvivo.chatbot.catalog.AttributeParser;
 import vn.campvivo.chatbot.catalog.CatalogModels.CategoryNode;
-import vn.campvivo.chatbot.catalog.CatalogModels.ComboDetail;
 import vn.campvivo.chatbot.catalog.CatalogModels.ProductDetail;
 import vn.campvivo.chatbot.catalog.CatalogModels.ProductFilter;
 import vn.campvivo.chatbot.catalog.CatalogModels.ProductSort;
 import vn.campvivo.chatbot.catalog.CatalogReadPort;
-import vn.campvivo.chatbot.common.util.TextUtil;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -26,21 +25,25 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Tư vấn chuyến đi (FR-28, D-49): ưu tiên combo admin dựng trong DB, thiếu thì bổ sung sản phẩm lẻ trong ngân sách
- * còn lại. Chọn món và cộng tiền hoàn toàn bằng code (LLM chỉ trích nhu cầu và diễn giải kết quả).
+ * Tư vấn chuyến đi (FR-28, D-49, D-52): dùng combo admin dựng trong DB — có thể nhiều bộ hoặc ghép 2 combo — rồi bổ
+ * sung sản phẩm lẻ trong ngân sách. Chọn món và cộng tiền hoàn toàn bằng code (LLM chỉ trích nhu cầu và diễn giải).
  * <ol>
  *   <li>Mẫu nhu cầu của loại chuyến → số đơn vị cần cho từng slot (bỏ slot khách đã có).</li>
- *   <li>Mỗi combo đang bán, còn bộ, giá ≤ ngân sách → {@link ComboFitAnalyzer}; bỏ combo không phủ slot bắt buộc nào.</li>
- *   <li>Phần còn thiếu → chọn sản phẩm lẻ còn hàng: slot bắt buộc trước (giữ đủ tiền cho các slot bắt buộc còn lại),
- *       rồi slot nên có nếu còn tiền. Trong phần tiền chia cho slot, chọn món giá cao nhất vừa túi.</li>
- *   <li>Thêm phương án chỉ mua lẻ để so sánh. Xếp: đủ đồ bắt buộc → có combo → đủ đồ nên có → combo phủ nhiều
- *       → rẻ hơn. Trả tối đa 3 phương án.</li>
+ *   <li>Combo đang bán, còn bộ, giá ≤ ngân sách → {@link ComboFitAnalyzer} (phủ của 1 bộ); bỏ combo không phủ slot bắt
+ *       buộc nào. Sinh tổ hợp: chỉ mua lẻ, mỗi combo × k bộ, ghép 2 combo ({@link ComboBundle#candidates}).</li>
+ *   <li>Chấm mỗi tổ hợp bằng giá combo + mua lẻ RẺ NHẤT phần còn thiếu: `essentialCost` (chỉ đồ bắt buộc — cho ra
+ *       `minimumBudget`) và `fullCost` (cả đồ nên có). So trên giá rẻ nhất để công bằng giữa các tổ hợp.</li>
+ *   <li>Trả tối đa 3 phương án khác nhau: "Đầy đủ nhất trong ngân sách" (ít đồ nên có bị bỏ nhất, rồi `fullCost` nhỏ
+ *       hơn; tiền dư mua đồ tốt hơn), "Tiết kiệm nhất" (`essentialCost` nhỏ nhất, chỉ đồ bắt buộc), "Chỉ mua lẻ";
+ *       nếu cả hai phương án đầu đều không dùng combo thì thêm "Có dùng combo" (tổ hợp combo có `fullCost` nhỏ nhất).</li>
  * </ol>
  */
 @Service
 public class TripAdvisorService {
 
     static final int MAX_PLANS = 3;
+    /** Phương án "Có dùng combo (đắt hơn mua lẻ)" chỉ nêu khi combo phủ ít nhất ngần này loại đồ khách cần. */
+    private static final int MIN_SLOTS_FOR_COMBO_OPTION = 2;
     private static final int CANDIDATES_PER_SLOT = 60;
     private static final int MAX_COMBOS = 50;
 
@@ -53,6 +56,13 @@ public class TripAdvisorService {
         this.analyzer = analyzer;
         this.templates = templates;
     }
+
+    /**
+     * Tổ hợp đã chấm: `remaining` = còn phải mua lẻ; `essentialCost` = giá combo + đồ bắt buộc còn thiếu (món rẻ nhất);
+     * `fullCost` = như trên + cả đồ "nên có" — so phương án đầy đủ (combo kèm đồ nên có như ghế được tính công).
+     * Cả hai null = thiếu hàng bắt buộc.
+     */
+    private record Scored(ComboBundle bundle, Map<String, Integer> remaining, Long essentialCost, Long fullCost) {}
 
     public TripAdvice advise(TripNeed need) {
         TripTemplate template = templates.get(need.tripType());
@@ -83,229 +93,140 @@ public class TripAdvisorService {
                 .filter(s -> options.get(s.key()).isEmpty())
                 .map(ResolvedSlot::label).toList();
 
-        Planner planner = new Planner(slots, options, need.winter());
-        List<TripPlan> plans = new ArrayList<>();
-        Long minimumBudget = planner.minimumRequiredCost(needUnits);
+        TripPlanner planner = new TripPlanner(slots, options, need.winter());
+        Map<String, Boolean> requiredBySlot = slots.stream()
+                .collect(Collectors.toMap(ResolvedSlot::key, s -> s.slot().required(), (a, b) -> a));
+        List<ComboFit> fits = catalog.searchCombos(null, null, need.budget(), true, MAX_COMBOS).stream()
+                .map(c -> analyzer.analyze(c, slots)).filter(ComboFit::relevant).toList();
 
-        for (ComboDetail combo : catalog.searchCombos(null, null, need.budget(), true, MAX_COMBOS)) {
-            ComboFit fit = analyzer.analyze(combo, slots);
-            if (!fit.relevant()) {
-                continue;
-            }
-            Map<String, Integer> remaining = new LinkedHashMap<>();
-            needUnits.forEach((key, units) -> remaining.put(key,
-                    Math.max(0, units - fit.coveredUnits().getOrDefault(key, 0))));
-            TripPlan plan = planner.fill(PlanKind.COMBO_PLUS_PRODUCTS, fit, remaining, need.budget());
-            plans.add(plan);
-            Long withCombo = planner.minimumRequiredCost(remaining);
-            if (withCombo != null) {
-                long candidate = withCombo + combo.price();
-                minimumBudget = minimumBudget == null ? candidate : Math.min(minimumBudget, candidate);
-            }
-        }
-        plans.add(planner.fill(PlanKind.PRODUCTS_ONLY, null, needUnits, need.budget()));
+        List<ComboBundle> bundles = new ArrayList<>();
+        bundles.add(ComboBundle.NONE);
+        bundles.addAll(ComboBundle.candidates(fits, needUnits, requiredBySlot, need.budget()));
+        List<Scored> scored = bundles.stream().map(b -> score(b, needUnits, planner)).toList();
+        Long minimumBudget = scored.stream().map(Scored::essentialCost).filter(c -> c != null)
+                .min(Long::compare).orElse(null);
 
-        plans.sort(Comparator.comparingLong(TripAdvisorService::rank).thenComparingLong(TripPlan::total));
-
-        return new TripAdvice(template.label(), need.people(), need.budget(),
-                plans.stream().limit(MAX_PLANS).toList(), minimumBudget, unavailableRequired, owned);
+        List<TripPlan> plans = choosePlans(scored, needUnits, slots, planner, need.budget());
+        return new TripAdvice(template.label(), need.people(), need.budget(), plans, minimumBudget,
+                unavailableRequired, owned);
     }
 
-    /** Khoá xếp hạng: nhỏ hơn = tốt hơn. */
-    private static long rank(TripPlan p) {
-        long r = 0;
-        r += p.coversRequired() ? 0 : 1_000_000;
-        r += p.kind() == PlanKind.COMBO_PLUS_PRODUCTS ? 0 : 100_000;
-        r += p.skippedOptional().size() * 1_000L;
-        r -= p.comboCovers().size() * 10L;
-        return r;
+    private static Scored score(ComboBundle bundle, Map<String, Integer> needUnits, TripPlanner planner) {
+        Map<String, Integer> covered = bundle.covered();
+        Map<String, Integer> remaining = new LinkedHashMap<>();
+        needUnits.forEach((key, units) -> remaining.put(key, Math.max(0, units - covered.getOrDefault(key, 0))));
+        Long rest = planner.minimumRequiredCost(remaining);
+        Long restFull = planner.minimumCost(remaining, true);
+        return new Scored(bundle, remaining, rest == null ? null : bundle.price() + rest,
+                restFull == null ? null : bundle.price() + restFull);
+    }
+
+    private List<TripPlan> choosePlans(List<Scored> scored, Map<String, Integer> needUnits,
+                                       List<ResolvedSlot> slots, TripPlanner planner, long budget) {
+        List<Scored> feasible = scored.stream()
+                .filter(s -> s.essentialCost() != null && s.essentialCost() <= budget).toList();
+        Scored productsOnly = scored.get(0);
+        List<TripPlan> plans = new ArrayList<>();
+
+        if (feasible.isEmpty()) {
+            // Không tổ hợp nào đủ đồ bắt buộc trong ngân sách: phương án gần nhất + phương án mua lẻ, báo món thiếu
+            scored.stream().filter(s -> s.essentialCost() != null && !s.bundle().isEmpty())
+                    .filter(s -> neededSlotsCovered(s.bundle(), needUnits) >= MIN_SLOTS_FOR_COMBO_OPTION)
+                    .min(Comparator.comparingLong(Scored::essentialCost))
+                    .ifPresent(s -> plans.add(plan(PlanGoal.FULLEST, s, needUnits, slots, planner, budget, true)));
+            addIfNew(plans, plan(PlanGoal.PRODUCTS_ONLY, productsOnly, needUnits, slots, planner, budget, true));
+            return plans;
+        }
+
+        // Đầy đủ nhất: ít đồ nên có bị bỏ nhất → cả bộ đồ rẻ hơn (fullCost) → có combo
+        record Candidate(Scored scored, TripPlan plan) {}
+        Candidate fullest = feasible.stream()
+                .map(s -> new Candidate(s, plan(PlanGoal.FULLEST, s, needUnits, slots, planner, budget, true)))
+                .min(Comparator.comparingInt((Candidate c) -> c.plan().skippedOptional().size())
+                        .thenComparingLong(c -> c.scored().fullCost())
+                        .thenComparing(c -> c.scored().bundle().isEmpty())
+                        .thenComparing(c -> c.scored().bundle().key()))
+                .orElseThrow();
+        plans.add(fullest.plan());
+
+        // Tiết kiệm nhất: essentialCost nhỏ nhất → ít đồ thừa → tiết kiệm combo nhiều hơn
+        Scored cheapest = feasible.stream()
+                .min(Comparator.comparingLong(Scored::essentialCost)
+                        .thenComparingInt(s -> surplusUnits(s.bundle(), needUnits))
+                        .thenComparingLong(s -> -s.bundle().savings())
+                        .thenComparing(s -> s.bundle().key()))
+                .orElseThrow();
+        addIfNew(plans, plan(PlanGoal.CHEAPEST, cheapest, needUnits, slots, planner, budget, false));
+
+        if (plans.stream().noneMatch(p -> p.combos().isEmpty())) {
+            addIfNew(plans, plan(PlanGoal.PRODUCTS_ONLY, productsOnly, needUnits, slots, planner, budget, true));
+        }
+        if (plans.stream().allMatch(p -> p.combos().isEmpty())) {
+            // Mua lẻ rẻ hơn mọi tổ hợp combo: vẫn đưa tổ hợp combo tốt nhất làm lựa chọn khác — chỉ khi combo phủ
+            // ≥ 2 loại đồ khách cần (combo leo núi chỉ góp 1 cái đèn cho chuyến cắm trại thì không đáng nêu)
+            feasible.stream().filter(s -> !s.bundle().isEmpty())
+                    .filter(s -> neededSlotsCovered(s.bundle(), needUnits) >= MIN_SLOTS_FOR_COMBO_OPTION)
+                    .min(Comparator.comparingLong(Scored::fullCost).thenComparing(s -> s.bundle().key()))
+                    .ifPresent(s -> addIfNew(plans,
+                            plan(PlanGoal.WITH_COMBO, s, needUnits, slots, planner, budget, true)));
+        }
+        return plans.stream().limit(MAX_PLANS).toList();
+    }
+
+    private static TripPlan plan(PlanGoal goal, Scored s, Map<String, Integer> needUnits, List<ResolvedSlot> slots,
+                                 TripPlanner planner, long budget, boolean upgrade) {
+        return planner.fill(goal, s.bundle(), s.remaining(), budget, upgrade, surplus(s.bundle(), needUnits, slots));
+    }
+
+    private static long neededSlotsCovered(ComboBundle bundle, Map<String, Integer> needUnits) {
+        return bundle.covered().entrySet().stream()
+                .filter(e -> e.getValue() > 0 && needUnits.getOrDefault(e.getKey(), 0) > 0).count();
+    }
+
+    /** Hai phương án giống hệt (cùng combo, cùng món lẻ) thì chỉ giữ cái đầu. */
+    private static void addIfNew(List<TripPlan> plans, TripPlan candidate) {
+        String sig = signature(candidate);
+        if (plans.stream().noneMatch(p -> signature(p).equals(sig))) {
+            plans.add(candidate);
+        }
+    }
+
+    private static String signature(TripPlan p) {
+        return new ComboBundle(p.combos()).key() + "|" + p.lines().stream()
+                .map(l -> l.product().id() + "x" + l.quantity()).sorted().collect(Collectors.joining(","));
+    }
+
+    /** Phần tổ hợp combo thừa so với nhu cầu (kể cả slot khách đã có), vd. "Đèn: dư 1", "Lều: dư chỗ cho 1 người". */
+    private static List<String> surplus(ComboBundle bundle, Map<String, Integer> needUnits, List<ResolvedSlot> slots) {
+        Map<String, Integer> covered = bundle.covered();
+        List<String> out = new ArrayList<>();
+        for (ResolvedSlot s : slots) {
+            int extra = covered.getOrDefault(s.key(), 0) - needUnits.getOrDefault(s.key(), 0);
+            if (extra > 0) {
+                out.add(s.slot().mode() == QuantityMode.CAPACITY
+                        ? s.label() + ": dư chỗ cho " + extra + " người"
+                        : s.label() + ": dư " + extra);
+            }
+        }
+        return out;
+    }
+
+    private static int surplusUnits(ComboBundle bundle, Map<String, Integer> needUnits) {
+        return bundle.covered().entrySet().stream()
+                .mapToInt(e -> Math.max(0, e.getValue() - needUnits.getOrDefault(e.getKey(), 0))).sum();
     }
 
     private List<Option> candidates(ResolvedSlot slot) {
         if (slot.paths().isEmpty()) {
             return List.of();
         }
-        List<ProductDetail> products = catalog.searchProducts(new ProductFilter(null, null, slot.paths(),
-                slot.excludePaths(), null, null, null, true, ProductSort.PRICE_ASC, CANDIDATES_PER_SLOT));
+        List<ProductDetail> products = catalog.searchProducts(ProductFilter.byCategory(slot.paths(),
+                slot.excludePaths(), ProductSort.PRICE_ASC, CANDIDATES_PER_SLOT));
         return products.stream()
                 .filter(p -> slot.matches(p.card().categoryPath(), p.card().name()) && slot.acceptsName(p.card().name()))
                 .map(p -> new Option(p, slot.slot().mode() == QuantityMode.CAPACITY
-                ? CapacityParser.capacity(p.card().name(), p.specs()).orElse(ComboFitAnalyzer.DEFAULT_TENT_CAPACITY)
-                : 1)).toList();
-    }
-
-    /** Sản phẩm ứng viên cho một slot; `unitCapacity` chỉ có nghĩa với slot CAPACITY (lều). */
-    record Option(ProductDetail product, int unitCapacity) {
-
-        /** Số cái cần mua để đủ `units` (CAPACITY: tổng sức chứa). */
-        int quantityFor(int units, QuantityMode mode) {
-            return mode == QuantityMode.CAPACITY ? (int) Math.ceil(units / (double) unitCapacity) : units;
-        }
-
-        boolean inStockFor(int quantity) {
-            return product.card().availableQuantity() >= quantity;
-        }
-    }
-
-    /** Lựa chọn cụ thể cho một slot: mua `quantity` cái của `option`. */
-    record Choice(ResolvedSlot slot, Option option, int quantity) {
-        long cost() {
-            return option.product().card().price() * quantity;
-        }
-    }
-
-    /** Ghép combo + sản phẩm lẻ cho một bộ nhu cầu. */
-    static final class Planner {
-        private final List<ResolvedSlot> slots;
-        private final Map<String, List<Option>> options;
-        private final boolean winter;
-
-        Planner(List<ResolvedSlot> slots, Map<String, List<Option>> options, boolean winter) {
-            this.slots = slots;
-            this.options = options;
-            this.winter = winter;
-        }
-
-        /** Tổng tiền rẻ nhất cho đủ các slot bắt buộc còn thiếu; null nếu có slot bắt buộc hết hàng. */
-        Long minimumRequiredCost(Map<String, Integer> units) {
-            long sum = 0;
-            for (ResolvedSlot s : slots) {
-                int u = units.getOrDefault(s.key(), 0);
-                if (!s.slot().required() || u <= 0) {
-                    continue;
-                }
-                List<Choice> choices = choices(s, u);
-                if (choices.isEmpty()) {
-                    return null;
-                }
-                sum += choices.get(0).cost();
-            }
-            return sum;
-        }
-
-        TripPlan fill(PlanKind kind, ComboFit fit, Map<String, Integer> units, long budget) {
-            long comboPrice = fit == null ? 0 : fit.combo().price();
-            long left = budget - comboPrice;
-            List<PlanLine> lines = new ArrayList<>();
-            List<String> missingRequired = new ArrayList<>();
-            List<String> skippedOptional = new ArrayList<>();
-
-            // 1) Slot bắt buộc: luôn giữ đủ tiền tối thiểu cho các slot bắt buộc còn lại
-            List<ResolvedSlot> required = byWeight(true, units);
-            long minRequired = 0;
-            Map<String, List<Choice>> requiredChoices = new LinkedHashMap<>();
-            for (ResolvedSlot s : required) {
-                List<Choice> c = choices(s, units.get(s.key()));
-                requiredChoices.put(s.key(), c);
-                if (!c.isEmpty()) {
-                    minRequired += c.get(0).cost();
-                }
-            }
-            long extra = left - minRequired;
-            int weightLeft = required.stream().mapToInt(s -> s.slot().weight()).sum();
-            for (ResolvedSlot s : required) {
-                List<Choice> c = requiredChoices.get(s.key());
-                int w = s.slot().weight();
-                if (c.isEmpty()) {
-                    missingRequired.add(s.label() + " (hết hàng)");
-                    weightLeft -= w;
-                    continue;
-                }
-                long cheapest = c.get(0).cost();
-                Choice chosen;
-                if (extra >= 0) {
-                    long allowance = cheapest + (weightLeft > 0 ? extra * w / weightLeft : 0);
-                    chosen = bestWithin(c, allowance);
-                    extra -= chosen.cost() - cheapest;
-                } else if (cheapest <= left) {
-                    // Không đủ tiền cho mọi slot bắt buộc: mua rẻ nhất cho slot quan trọng trước
-                    chosen = c.get(0);
-                } else {
-                    missingRequired.add(s.label());
-                    weightLeft -= w;
-                    continue;
-                }
-                weightLeft -= w;
-                left -= chosen.cost();
-                lines.add(line(chosen, units.get(s.key()), fit));
-            }
-
-            // 2) Slot nên có: mua nếu còn tiền
-            List<ResolvedSlot> optional = byWeight(false, units);
-            int optionalWeight = optional.stream().mapToInt(s -> s.slot().weight()).sum();
-            for (ResolvedSlot s : optional) {
-                List<Choice> c = choices(s, units.get(s.key()));
-                int w = s.slot().weight();
-                if (c.isEmpty() || c.get(0).cost() > left) {
-                    skippedOptional.add(s.label());
-                    optionalWeight -= w;
-                    continue;
-                }
-                long share = optionalWeight > 0 ? left * w / optionalWeight : left;
-                Choice chosen = bestWithin(c, Math.max(share, c.get(0).cost()));
-                optionalWeight -= w;
-                left -= chosen.cost();
-                lines.add(line(chosen, units.get(s.key()), fit));
-            }
-
-            long total = comboPrice + lines.stream().mapToLong(PlanLine::lineTotal).sum();
-            List<String> comboCovers = fit == null ? List.of() : slots.stream()
-                    .filter(s -> fit.coveredUnits().containsKey(s.key())).map(ResolvedSlot::label).toList();
-            return new TripPlan(kind, fit == null ? null : fit.combo(), comboCovers,
-                    fit == null ? null : fit.estimatedPeople(), lines, total, budget - total, missingRequired,
-                    skippedOptional);
-        }
-
-        private List<ResolvedSlot> byWeight(boolean required, Map<String, Integer> units) {
-            return slots.stream()
-                    .filter(s -> s.slot().required() == required && units.getOrDefault(s.key(), 0) > 0)
-                    .sorted(Comparator.comparingInt((ResolvedSlot s) -> s.slot().weight()).reversed())
-                    .toList();
-        }
-
-        /** Các cách mua đủ `units` cho slot, rẻ nhất trước. Đi mùa đông: chỉ lấy đồ mùa đông nếu có. */
-        List<Choice> choices(ResolvedSlot s, int units) {
-            List<Option> all = options.getOrDefault(s.key(), List.of());
-            if (winter && s.hasWinterKeywords()) {
-                List<Option> winterOnly = all.stream()
-                        .filter(o -> s.isWinter(o.product().card().name())).toList();
-                if (!winterOnly.isEmpty()) {
-                    all = winterOnly;
-                }
-            }
-            QuantityMode mode = s.slot().mode();
-            return all.stream()
-                    .map(o -> new Choice(s, o, o.quantityFor(units, mode)))
-                    .filter(c -> c.quantity() > 0 && c.option().inStockFor(c.quantity()))
-                    .sorted(Comparator.comparingLong(Choice::cost))
-                    .toList();
-        }
-
-        /** Món đắt nhất không vượt `allowance` (đồ tốt hơn trong tầm tiền); không có thì rẻ nhất. */
-        private static Choice bestWithin(List<Choice> sortedByCost, long allowance) {
-            Choice best = sortedByCost.get(0);
-            for (Choice c : sortedByCost) {
-                if (c.cost() <= allowance) {
-                    best = c;
-                }
-            }
-            return best;
-        }
-
-        private static PlanLine line(Choice c, int units, ComboFit fit) {
-            String reason;
-            if (c.slot().slot().mode() == QuantityMode.CAPACITY) {
-                reason = c.quantity() + " lều × " + c.option().unitCapacity() + " người, đủ chỗ cho " + units
-                        + " người" + (fit != null ? " còn lại" : "");
-            } else if (fit != null && fit.coveredUnits().containsKey(c.slot().key())) {
-                reason = "Combo đã có " + fit.coveredUnits().get(c.slot().key()) + ", mua thêm " + c.quantity();
-            } else {
-                reason = (c.slot().slot().required() ? "Cần có" : "Nên có") + ": " + c.slot().label().toLowerCase()
-                        + " × " + c.quantity() + " (" + TextUtil.formatVnd(c.option().product().card().price())
-                        + "/cái)";
-            }
-            return new PlanLine(c.slot().key(), c.slot().label(), c.option().product().card(), c.quantity(),
-                    c.cost(), reason);
-        }
+                        ? AttributeParser.people(p.card().name(), p.specs())
+                                .orElse(ComboFitAnalyzer.DEFAULT_TENT_CAPACITY)
+                        : 1)).toList();
     }
 }

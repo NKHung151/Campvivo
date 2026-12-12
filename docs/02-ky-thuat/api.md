@@ -701,6 +701,7 @@ bảng đó khớp 1-1 với enum của backend, kiểm bởi `ErrorCodeTest`). 
 | 400 | FILE_TOO_LARGE | Tài liệu vượt `app.chatbot.knowledge.max-file-size`; `details.maxBytes` |
 | 409 | DOCUMENT_DUPLICATE | File trùng nội dung với tài liệu đã có; `details.documentId` |
 | 409 | DOCUMENT_PROCESSING | Thay file / nạp lại khi tài liệu đang `PROCESSING` |
+| 409 | CHAT_BUSY | Trợ lý đang trả lời tin trước của chính khách này (mỗi khách một lượt — D-53) |
 | 429 | CHAT_RATE_LIMITED | Gửi quá số tin cho phép; `details.retryAfterSeconds` |
 | 503 | AI_UNAVAILABLE | Không gọi được dịch vụ AI (OpenAI lỗi, hết hạn mức, chưa cấu hình key) |
 
@@ -710,7 +711,7 @@ bảng đó khớp 1-1 với enum của backend, kiểm bởi `ErrorCodeTest`). 
 | POST | `/chatbot/conversations` | Customer | — → 201 `ChatConversation` (rỗng, tiêu đề "Cuộc trò chuyện mới") |
 | GET | `/chatbot/conversations/{id}/messages` | Customer (chủ) | → `[ChatMessage]` cũ trước |
 | DELETE | `/chatbot/conversations/{id}` | Customer (chủ) | → 204 |
-| POST | `/chatbot/conversations/{id}/messages` | Customer (chủ) | `{content}` (1–`app.chatbot.message-max-length`) → `text/event-stream` (dưới đây). Lỗi trước khi bắt đầu trả lời (400, 404, 429) trả JSON lỗi bình thường |
+| POST | `/chatbot/conversations/{id}/messages` | Customer (chủ) | `{content}` (1–`app.chatbot.message-max-length`) → `text/event-stream` (dưới đây). Lỗi trước khi bắt đầu trả lời (400, 404, 409, 429) trả JSON lỗi bình thường |
 | GET | `/admin/chatbot/documents` | Admin | `?q` (tiêu đề/tên file), `status`, `isActive`, `page`, `limit` → `[ChatbotDocument]` |
 | POST | `/admin/chatbot/documents` | Admin | multipart `file`, `title`, `description?` → 201 `ChatbotDocument` (`PROCESSING`; xử lý nền) |
 | GET | `/admin/chatbot/documents/{id}` | Admin | → `ChatbotDocumentDetail` (+ tối đa 20 chunk đầu) |
@@ -730,7 +731,10 @@ gửi `Accept: text/event-stream, application/json` (để nhận được JSON 
 | `cards` | `ChatCard[]` | Sản phẩm/combo bot đề xuất (lấy từ DB) |
 | `sources` | `ChatSource[]` | Tài liệu đã trích |
 | `done` | `{messageId, promptTokens, completionTokens}` | Kết thúc, tin đã lưu |
-| `error` | `{errorCode, message}` | Lỗi giữa chừng (vd. `AI_UNAVAILABLE`); tin trả lời không được lưu |
+| `error` | `{errorCode, message}` | Lỗi giữa chừng (vd. `AI_UNAVAILABLE`); không lưu câu trả lời, câu hỏi vừa gửi cũng bị xoá (D-53) |
+
+Client đóng kết nối giữa chừng (nút Dừng) → server huỷ gọi model, không lưu câu trả lời và xoá câu hỏi vừa gửi
+(D-53). Lượt lỗi / bị huỷ không tính vào giới hạn tần suất.
 
 ```ts
 interface ChatConversation { id: string; title: string; createdAt: string; updatedAt: string; }

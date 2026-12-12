@@ -57,8 +57,9 @@ public class DocumentRepository {
     }
 
     public Optional<DocumentFile> findFile(long id) {
-        return jdbc.sql("SELECT file_name, content_type, content FROM chatbot_documents WHERE id = ?").param(id)
-                .query((rs, i) -> new DocumentFile(rs.getString("file_name"), rs.getString("content_type"),
+        return jdbc.sql("SELECT title, file_name, content_type, content FROM chatbot_documents WHERE id = ?").param(id)
+                .query((rs, i) -> new DocumentFile(rs.getString("title"), rs.getString("file_name"),
+                        rs.getString("content_type"),
                         rs.getBytes("content")))
                 .optional();
     }
@@ -92,7 +93,7 @@ public class DocumentRepository {
                 .params(title, description, active, id).update();
     }
 
-    /** Thay file gốc và đưa về PROCESSING — bot tạm không dùng tài liệu này cho tới khi nạp xong. */
+    /** Thay file gốc và đưa về PROCESSING — bot vẫn dùng chunk của file cũ cho tới khi nạp xong (D-53). */
     public int replaceFile(long id, String fileName, String contentType, long sizeBytes, String sha256,
                            byte[] content) {
         return jdbc.sql("""
@@ -123,6 +124,12 @@ public class DocumentRepository {
         String msg = message == null ? "Lỗi không xác định" : message;
         jdbc.sql("UPDATE chatbot_documents SET status = 'FAILED', error_message = ?, updated_at = now() WHERE id = ?")
                 .params(msg.length() > ERROR_MAX_CHARS ? msg.substring(0, ERROR_MAX_CHARS) : msg, id).update();
+    }
+
+    /** Tài liệu còn PROCESSING — lúc khởi động là tài liệu bị kẹt do service dừng giữa chừng. */
+    public List<Long> findIdsByStatus(DocumentStatus status) {
+        return jdbc.sql("SELECT id FROM chatbot_documents WHERE status = ? ORDER BY id").param(status.name())
+                .query(Long.class).list();
     }
 
     public int delete(long id) {

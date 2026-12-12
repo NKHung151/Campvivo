@@ -68,6 +68,11 @@ public class ConversationRepository {
                 .params(DEFAULT_TITLE, titleIfDefault, id).update();
     }
 
+    /** Trả tiêu đề về mặc định — khi tin đầu tiên (đã đặt tiêu đề) bị xoá vì không có câu trả lời. */
+    public void resetTitle(UUID id) {
+        jdbc.sql("UPDATE chatbot_conversations SET title = ? WHERE id = ?").params(DEFAULT_TITLE, id).update();
+    }
+
     public int deleteOwned(UUID id, long userId) {
         return jdbc.sql("DELETE FROM chatbot_conversations WHERE id = ? AND user_id = ?").params(id, userId).update();
     }

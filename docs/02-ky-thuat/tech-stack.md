@@ -58,12 +58,15 @@ chuỗi `GHN_*` viết trong nháy (`KEY="..."`) được tự bỏ nháy; giá 
 | `app.jwt.secret` / `app.cors.allowed-origins` | env `JWT_SECRET` / `http://localhost:3000` | Giống backend |
 | `app.chatbot.message-max-length` | `1000` | Ký tự mỗi tin của khách |
 | `app.chatbot.history-size` | `20` | Số tin gần nhất gửi kèm cho model |
+| `app.chatbot.history-max-chars` | `8000` | Tổng ký tự lịch sử gửi kèm tối đa; vượt thì bỏ cặp hỏi–đáp cũ nhất, luôn giữ cặp mới nhất (D-53) |
 | `app.chatbot.max-tool-calls` | `5` | Số lượt gọi tool tối đa mỗi câu hỏi |
 | `app.chatbot.rate-limit.per-minute` / `per-day` | `20` / `200` | Mỗi khách |
 | `app.chatbot.knowledge.max-file-size` | `10MB` | |
 | `app.chatbot.knowledge.chunk-size` | `600` | Token mỗi đoạn |
+| `app.chatbot.knowledge.chunk-overlap` | `100` | Token đuôi đoạn trước ghép vào đầu đoạn sau (trọn câu); 0 = tắt. Nên < chunk-size / 2 |
 | `app.chatbot.knowledge.top-k` / `similarity-threshold` | `5` / `0.3` | Truy hồi tài liệu (độ giống cosine; xem điểm ở "Hỏi thử" để chỉnh) |
 | `app.chatbot.embedding.enabled` / `refresh-interval` | `true` / `10m` | Job embed lại sản phẩm/combo đã đổi (chạy khi khởi động rồi lặp theo chu kỳ) |
+| `app.chatbot.catalog.min-relevance` / `relevance-pool` | `0.3` / `40` | Tìm sản phẩm theo câu tìm: điểm liên quan tối thiểu (0..1) và số mẫu liên quan nhất được giữ trước khi sắp xếp (D-51) |
 
 Chatbot-service KHÔNG đọc `.env`: đặt `OPENAI_API_KEY`, `JWT_SECRET` bằng biến môi trường hoặc trong
 `application-dev.yml` (không commit, mẫu `application-dev.yml.example`) — xem `chatbot-service/README.md`.

@@ -8,6 +8,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import vn.campvivo.chatbot.common.util.PgVector;
+import vn.campvivo.chatbot.support.FakeEmbeddingModel;
 import vn.campvivo.chatbot.support.IntegrationTest;
 import vn.campvivo.chatbot.support.SampleFiles;
 
@@ -26,7 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * CB-13/14/15: admin thêm/sửa/bật-tắt/thay file/nạp lại/xoá tài liệu; bot chỉ truy hồi tài liệu đang bật và READY.
+ * CB-13/14/15: admin thêm/sửa/bật-tắt/thay file/nạp lại/xoá tài liệu; bot chỉ truy hồi tài liệu đang bật và đã có
+ * chunk. D-53: nạp lại lỗi vẫn dùng bản trước; tài liệu kẹt PROCESSING được nạp lại lúc khởi động.
  */
 class AdminDocumentIT extends IntegrationTest {
 
@@ -36,6 +39,8 @@ class AdminDocumentIT extends IntegrationTest {
     ObjectMapper objectMapper;
     @Autowired
     KnowledgeSearch search;
+    @Autowired
+    IngestionService ingestion;
 
     private String admin;
 
@@ -215,5 +220,87 @@ class AdminDocumentIT extends IntegrationTest {
         mvc.perform(post(BASE + "/search-test").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"question\":\"\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void failedReplacementKeepsServingThePreviousVersion() throws Exception {
+        String marker = "bc" + UUID.randomUUID().toString().replace("-", "");
+        JsonNode doc = upload(new MockMultipartFile("file", "v1.txt", "text/plain",
+                ("Thoi han doi hang " + marker + " la 12 ngay").getBytes(StandardCharsets.UTF_8)),
+                "Đổi hàng");
+        long id = doc.path("id").asLong();
+        int chunks = awaitProcessed(id).path("chunkCount").asInt();
+        assertThat(chunks).isPositive();
+
+        embeddingModel.fail = true;
+        var replace = MockMvcRequestBuilders.multipart(BASE + "/" + id + "/file")
+                .file(new MockMultipartFile("file", "v2.txt", "text/plain",
+                        ("Thoi han doi hang " + marker + " doi thanh 24 ngay").getBytes(StandardCharsets.UTF_8)));
+        replace.with(r -> {
+            r.setMethod("PUT");
+            return r;
+        });
+        mvc.perform(replace.header("Authorization", admin)).andExpect(status().isOk());
+        JsonNode failed = awaitProcessed(id);
+        embeddingModel.fail = false;
+
+        assertThat(failed.path("status").asText()).isEqualTo("FAILED");
+        assertThat(failed.path("chunkCount").asInt()).isEqualTo(chunks);
+        var hits = search.search("thoi han doi hang " + marker);
+        assertThat(hits).anyMatch(h -> h.documentId() == id && h.content().contains("12 ngay"));
+        assertThat(hits).noneMatch(h -> h.content().contains("24 ngay"));
+    }
+
+    @Test
+    void documentStuckInProcessingIsReprocessedOnStartup() throws Exception {
+        JsonNode doc = upload(new MockMultipartFile("file", "kẹt.txt", "text/plain",
+                unique("Cua hang nhan doi tra trong 7 ngay").getBytes(StandardCharsets.UTF_8)), "Đổi trả");
+        long id = doc.path("id").asLong();
+        awaitProcessed(id);
+        // Giả lập service tắt giữa lúc đang nạp: còn PROCESSING, chưa có chunk
+        jdbc.sql("UPDATE chatbot_documents SET status = 'PROCESSING', chunk_count = 0 WHERE id = ?").param(id).update();
+        jdbc.sql("DELETE FROM chatbot_document_chunks WHERE document_id = ?").param(id).update();
+
+        assertThat(ingestion.recoverStuckDocuments()).isGreaterThanOrEqualTo(1);
+
+        JsonNode done = awaitProcessed(id);
+        assertThat(done.path("status").asText()).isEqualTo("READY");
+        assertThat(done.path("chunkCount").asInt()).isPositive();
+    }
+
+    @Test
+    void longDocumentChunksOverlapAndAreEmbeddedWithTheTitle() throws Exception {
+        String marker = "ol" + UUID.randomUUID().toString().replace("-", "");
+        StringBuilder text = new StringBuilder();
+        for (int i = 1; i <= 120; i++) {
+            text.append("Muc ").append(i).append(": khi cam trai o vung nui can kiem tra du bao thoi tiet va mang them ao mua. ");
+        }
+        text.append("Ma ").append(marker).append(" ket thuc tai lieu.");
+        JsonNode doc = upload(new MockMultipartFile("file", "dai.txt", "text/plain",
+                text.toString().getBytes(StandardCharsets.UTF_8)), "Kinh nghiệm cắm trại");
+        long id = doc.path("id").asLong();
+        JsonNode done = awaitProcessed(id);
+        assertThat(done.path("status").asText()).isEqualTo("READY");
+        JsonNode chunks = done.path("chunks");
+        assertThat(chunks.size()).isGreaterThanOrEqualTo(2);
+
+        for (int i = 1; i < chunks.size(); i++) {
+            String prev = chunks.get(i - 1).path("content").asText();
+            String current = chunks.get(i).path("content").asText();
+            String overlap = current.substring(0, current.indexOf('\n'));
+            // Phần ghép là trọn các câu cuối của đoạn trước
+            assertThat(prev).endsWith(overlap);
+            assertThat(overlap).startsWith("Muc ");
+        }
+
+        // Vector lưu = embedding của "Tài liệu: <tiêu đề>" + nội dung đoạn
+        String first = chunks.get(0).path("content").asText();
+        double distance = jdbc.sql("""
+                        SELECT embedding <=> CAST(? AS vector) FROM chatbot_document_chunks
+                        WHERE document_id = ? AND chunk_index = 0
+                        """)
+                .params(PgVector.toLiteral(FakeEmbeddingModel.vector("Tài liệu: Kinh nghiệm cắm trại\n" + first)), id)
+                .query(Double.class).single();
+        assertThat(distance).isLessThan(1e-6);
     }
 }

@@ -8,6 +8,9 @@ import org.springframework.ai.reader.pdf.PagePdfDocumentReader;
 import org.springframework.ai.reader.pdf.config.PdfDocumentReaderConfig;
 import org.springframework.ai.reader.tika.TikaDocumentReader;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.scheduling.annotation.Async;
@@ -15,14 +18,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.campvivo.chatbot.common.config.ChatbotProperties;
 import vn.campvivo.chatbot.knowledge.KnowledgeModels.DocumentFile;
+import vn.campvivo.chatbot.knowledge.KnowledgeModels.DocumentStatus;
 import vn.campvivo.chatbot.knowledge.KnowledgeModels.NewChunk;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executor;
 
 /**
- * Nạp tài liệu chạy nền (FR-28): đọc file → làm sạch → chia đoạn (~chunk-size token) → embed theo lô →
- * thay chunk cũ bằng chunk mới + READY trong MỘT transaction. Lỗi → FAILED kèm lý do để admin thấy.
+ * Nạp tài liệu chạy nền (FR-28): đọc file → làm sạch → chia đoạn (~chunk-size token, đoạn sau ghép đuôi đoạn trước
+ * ~chunk-overlap token) → embed theo lô (văn bản embed có thêm dòng tiêu đề tài liệu) →
+ * thay chunk cũ bằng chunk mới + READY trong MỘT transaction. Lỗi → FAILED kèm lý do để admin thấy (chunk cũ giữ
+ * nguyên, bot vẫn dùng bản trước). Service dừng giữa chừng → lúc khởi động nạp lại tài liệu còn PROCESSING (D-53).
  */
 @Service
 public class IngestionService {
@@ -37,14 +44,32 @@ public class IngestionService {
     private final EmbeddingModel embeddingModel;
     private final TransactionTemplate tx;
     private final ChatbotProperties props;
+    /** Executor của @Async — recovery gọi trong cùng bean nên không đi qua proxy @Async. */
+    private final Executor executor;
 
     public IngestionService(DocumentRepository documents, ChunkRepository chunks, EmbeddingModel embeddingModel,
-                            TransactionTemplate tx, ChatbotProperties props) {
+                            TransactionTemplate tx, ChatbotProperties props,
+                            @Qualifier("applicationTaskExecutor") Executor executor) {
         this.documents = documents;
         this.chunks = chunks;
         this.embeddingModel = embeddingModel;
         this.tx = tx;
         this.props = props;
+        this.executor = executor;
+    }
+
+    /**
+     * Tài liệu còn PROCESSING lúc khởi động là bị kẹt (tác vụ nền chết theo lần chạy trước) — chạy 1 instance nên lúc
+     * này không có tác vụ nào khác đang nạp. Trả về số tài liệu được nạp lại.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    public int recoverStuckDocuments() {
+        List<Long> stuck = documents.findIdsByStatus(DocumentStatus.PROCESSING);
+        if (!stuck.isEmpty()) {
+            log.info("Nạp lại {} tài liệu bị kẹt PROCESSING: {}", stuck.size(), stuck);
+            stuck.forEach(id -> executor.execute(() -> process(id)));
+        }
+        return stuck.size();
     }
 
     /** Gọi SAU khi bản ghi tài liệu đã được lưu (đã commit). */
@@ -61,7 +86,7 @@ public class IngestionService {
             if (pieces.isEmpty()) {
                 throw new IngestionException("Không trích được chữ từ tài liệu (file scan/ảnh?). Cần file có chữ.");
             }
-            List<NewChunk> newChunks = embed(pieces);
+            List<NewChunk> newChunks = embed(file.title(), pieces);
             tx.executeWithoutResult(status -> {
                 chunks.replace(documentId, newChunks);
                 documents.markReady(documentId, newChunks.size());
@@ -109,18 +134,27 @@ public class IngestionService {
                 .withMaxNumChunks(10_000)
                 .withKeepSeparator(true)
                 .build();
-        return splitter.split(cleaned).stream()
+        List<Document> pieces = splitter.split(cleaned).stream()
                 .filter(d -> d.getText() != null && d.getText().strip().length() >= MIN_CHUNK_CHARS)
                 .toList();
+        return new OverlappingSplitter(props.chatbot().knowledge().chunkOverlap()).apply(pieces);
     }
 
-    private List<NewChunk> embed(List<Document> pieces) {
+    /**
+     * Văn bản đem embed = "Tài liệu: <tiêu đề>" + nội dung đoạn → câu hỏi nhắc tên tài liệu ("chính sách đổi trả")
+     * khớp cả các đoạn không lặp lại tên đó. Nội dung lưu / hiển thị / gửi model giữ nguyên đoạn gốc.
+     */
+    static String embeddingText(String title, String content) {
+        return title == null || title.isBlank() ? content : "Tài liệu: " + title.strip() + "\n" + content;
+    }
+
+    private List<NewChunk> embed(String title, List<Document> pieces) {
         List<NewChunk> result = new ArrayList<>(pieces.size());
         for (int from = 0; from < pieces.size(); from += EMBED_BATCH) {
             List<Document> batch = pieces.subList(from, Math.min(from + EMBED_BATCH, pieces.size()));
             List<float[]> vectors;
             try {
-                vectors = embeddingModel.embed(batch.stream().map(Document::getText).toList());
+                vectors = embeddingModel.embed(batch.stream().map(d -> embeddingText(title, d.getText())).toList());
             } catch (RuntimeException e) {
                 log.warn("Gọi OpenAI embedding lỗi: {}", e.getMessage());
                 throw new IngestionException("Không gọi được dịch vụ AI để xử lý tài liệu (kiểm tra OPENAI_API_KEY "

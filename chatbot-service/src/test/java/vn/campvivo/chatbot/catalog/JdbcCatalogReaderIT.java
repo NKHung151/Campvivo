@@ -5,10 +5,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import vn.campvivo.chatbot.catalog.CatalogModels.ComboDetail;
 import vn.campvivo.chatbot.catalog.CatalogModels.ProductDetail;
 import vn.campvivo.chatbot.catalog.CatalogModels.ProductFilter;
+import vn.campvivo.chatbot.catalog.CatalogModels.ProductPage;
 import vn.campvivo.chatbot.catalog.CatalogModels.ProductSort;
+import vn.campvivo.chatbot.catalog.CatalogModels.StockStatus;
+import vn.campvivo.chatbot.embedding.ItemEmbeddingJob;
+import vn.campvivo.chatbot.support.FakeEmbeddingModel;
 import vn.campvivo.chatbot.support.IntegrationTest;
 
+import java.text.Normalizer;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -20,10 +27,55 @@ class JdbcCatalogReaderIT extends IntegrationTest {
 
     @Autowired
     CatalogReadPort catalog;
+    @Autowired
+    ItemEmbeddingJob itemEmbeddingJob;
 
     private static ProductFilter filter(String text, List<String> paths, Long min, Long max, boolean inStock,
                                         ProductSort sort, int limit) {
-        return new ProductFilter(text, null, paths, null, null, min, max, inStock, sort, limit);
+        return new ProductFilter(text, null, paths, null, null, min, max,
+                inStock ? StockStatus.IN_STOCK : StockStatus.ALL, false, sort, limit);
+    }
+
+    private static String plain(String s) {
+        return Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+    }
+
+    /**
+     * D-51 khi đã có embedding: lọc liên quan trước rồi mới xếp giá. Sản phẩm chưa có embedding (mới thêm) vẫn tìm
+     * được bằng chữ khớp nguyên từ; chữ chỉ giống một phần ("leo" ~ "lều") không lọt vào.
+     */
+    @Test
+    void relevanceFirstThenSortWithEmbeddingsAndProductsMissingEmbedding() {
+        itemEmbeddingJob.refresh();
+        String query = "lều";
+        ProductFilter byPrice = new ProductFilter(query, FakeEmbeddingModel.vector(query), null, null, null, null,
+                null, StockStatus.ALL, false, ProductSort.PRICE_DESC, 50);
+        ProductPage page = catalog.searchProductPage(byPrice);
+        assertThat(page.items()).isNotEmpty()
+                .allSatisfy(p -> assertThat(plain(p.card().name() + " " + p.card().categoryName())).contains("leu"));
+        assertThat(page.items()).extracting(p -> p.card().price()).isSortedAccordingTo(Comparator.reverseOrder());
+        assertThat(page.total()).isEqualTo(page.items().size());
+
+        long tentId = jdbc.sql("SELECT p.id FROM products p JOIN categories c ON c.id = p.category_id "
+                + "WHERE c.slug = 'leu' ORDER BY p.id LIMIT 1").query(Long.class).single();
+        long bootId = jdbc.sql("SELECT id FROM products WHERE name ILIKE 'Giày leo núi%' ORDER BY id LIMIT 1")
+                .query(Long.class).single();
+        jdbc.sql("DELETE FROM chatbot_item_embeddings WHERE item_type = 'PRODUCT' AND item_id IN (?, ?)")
+                .params(tentId, bootId).update();
+        try {
+            List<Long> ids = catalog.searchProducts(byPrice).stream().map(p -> p.card().id()).toList();
+            assertThat(ids).contains(tentId).doesNotContain(bootId);
+        } finally {
+            itemEmbeddingJob.refresh();
+        }
+    }
+
+    @Test
+    void brandMatchesIgnoringCaseSpacesAndAccents() {
+        ProductFilter f = new ProductFilter(null, null, null, null, "  NATURE hike ", null, null, StockStatus.ALL,
+                false, ProductSort.PRICE_ASC, 500);
+        assertThat(catalog.searchProducts(f)).isNotEmpty()
+                .allSatisfy(p -> assertThat(p.card().brand()).isEqualToIgnoringCase("Naturehike"));
     }
 
     @Test

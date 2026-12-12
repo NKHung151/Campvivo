@@ -477,8 +477,10 @@ từng sản phẩm thành phần `EXPORT`/`IMPORT` ± số lượng.
 Do `chatbot-service` tạo bằng Flyway riêng (`chatbot-service/src/main/resources/db/chatbot/`, lịch sử
 `flyway_schema_history_chatbot`). Cần extension `vector`, `pg_trgm`, `unaccent` (D-48). Chatbot chỉ **đọc** bảng
 nghiệp vụ (`users`, `categories`, `products`, `images`, `product_combos`, `combo_items`, `discount_campaigns`,
-`discount_campaign_products` — giá bán sản phẩm tính bằng đúng công thức `Product.salePrice`, D-30), chỉ ghi các bảng
-dưới đây.
+`discount_campaign_products` — giá bán sản phẩm tính bằng đúng công thức `Product.salePrice`, D-30; `reviews` — điểm
+đánh giá không bị ẩn, D-35; `orders`, `order_items` — số đã bán trong đơn CONFIRMED/SHIPPING/COMPLETED, D-38;
+`product_options`, `product_option_values`, `product_variants` — màu/size còn hàng, D-37; `vouchers` — mã công khai
+còn dùng được, D-29), chỉ ghi các bảng dưới đây.
 
 **`chatbot_documents`** — tài liệu admin nạp cho bot
 | Cột | Kiểu | Ràng buộc / ghi chú |
@@ -507,8 +509,9 @@ dưới đây.
 | metadata | JSONB | `{"page": 3}` (PDF) |
 | embedding | vector(1536) | Index HNSW `vector_cosine_ops` |
 
-Bot chỉ truy hồi chunk của tài liệu `is_active AND status = 'READY'`. Thay file: chunk cũ được thay bằng chunk mới
-trong một transaction.
+Bot truy hồi chunk của tài liệu `is_active AND chunk_count > 0` (D-53). Chunk cũ chỉ được thay bằng chunk mới (kèm
+`READY`, `chunk_count`) trong một transaction khi nạp xong → lúc đang nạp lại (`PROCESSING`) hoặc nạp lại lỗi
+(`FAILED`, `chunk_count` giữ số cũ) bot vẫn dùng bản trước. Lúc khởi động, tài liệu còn `PROCESSING` được nạp lại.
 
 **`chatbot_item_embeddings`** — embedding sản phẩm/combo cho tìm kiếm ngữ nghĩa
 | Cột | Kiểu | Ràng buộc / ghi chú |

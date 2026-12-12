@@ -17,7 +17,7 @@ public final class KnowledgeModels {
                                     long sizeBytes, DocumentStatus status, String errorMessage, int chunkCount,
                                     boolean active, OffsetDateTime createdAt, OffsetDateTime updatedAt) {}
 
-    public record DocumentFile(String fileName, String contentType, byte[] content) {}
+    public record DocumentFile(String title, String fileName, String contentType, byte[] content) {}
 
     public record NewDocument(String title, String description, String fileName, String contentType, long sizeBytes,
                               String sha256, byte[] content, long createdBy) {}
