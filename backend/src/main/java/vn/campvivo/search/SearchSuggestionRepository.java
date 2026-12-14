@@ -15,7 +15,8 @@ import java.util.Optional;
 @Repository
 class SearchSuggestionRepository {
 
-    record Hit(String type, String name, String slug, String imageUrl) {
+    /** Một mục gợi ý. `category` chỉ có ở bài viết (BLOG / JOURNAL / GUIDE / PAGE), còn lại null. */
+    record Hit(String type, String name, String slug, String imageUrl, String category) {
     }
 
     /** Từ gần giống nhất trong kho từ: `folded` là dạng không dấu, `original` là dạng gốc (có dấu, viết thường). */
@@ -73,7 +74,39 @@ class SearchSuggestionRepository {
                 .addValue("threshold", threshold)
                 .addValue("limit", limit);
         return jdbc.query(sql, params, (rs, i) -> new Hit(rs.getString("type"), rs.getString("name"), rs.getString("slug"),
-                rs.getString("image_url")));
+                rs.getString("image_url"), null));
+    }
+
+    /**
+     * Bài viết ĐÃ XUẤT BẢN (gồm trang thông tin PAGE) khớp `folded` theo TIÊU ĐỀ: bắt đầu bằng (hạng 0), chứa (1), rồi — chỉ khi `fuzzy`
+     * — gần giống (3). Cùng quy tắc xếp hạng với sản phẩm / combo; ảnh là ảnh đại diện của bài (có thể null).
+     */
+    List<Hit> suggestArticles(String folded, boolean fuzzy, double threshold, int limit) {
+        String escaped = SearchText.escapeLike(folded);
+        String sql = """
+                WITH scored AS (
+                    SELECT id, title, slug, category, thumbnail_url,
+                           CASE WHEN norm LIKE :prefix ESCAPE '\\' THEN 0
+                                WHEN norm LIKE :contains ESCAPE '\\' THEN 1
+                                ELSE 3 END AS rank,
+                           word_similarity(:q, norm) AS sim
+                    FROM (SELECT id, title, slug, category, thumbnail_url, f_unaccent(lower(title)) AS norm
+                          FROM articles WHERE is_published) a
+                )
+                SELECT title, slug, category, thumbnail_url FROM scored
+                WHERE rank < 3 OR (:fuzzy AND sim >= :threshold)
+                ORDER BY rank, sim DESC, title, id
+                LIMIT :limit
+                """;
+        var params = new MapSqlParameterSource()
+                .addValue("q", folded)
+                .addValue("prefix", escaped + "%")
+                .addValue("contains", "%" + escaped + "%")
+                .addValue("fuzzy", fuzzy)
+                .addValue("threshold", threshold)
+                .addValue("limit", limit);
+        return jdbc.query(sql, params, (rs, i) -> new Hit("ARTICLE", rs.getString("title"), rs.getString("slug"),
+                rs.getString("thumbnail_url"), rs.getString("category")));
     }
 
     /**

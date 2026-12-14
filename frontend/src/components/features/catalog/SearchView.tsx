@@ -154,6 +154,7 @@ export function SearchView({ query, products, combos, totals, articles, invalid,
                     </span>
                   </div>
                   <h3 className="title">{a.title}</h3>
+                  {a.category === "PAGE" && <span className="cv-article-kind">Trang thông tin</span>}
                 </Link>
               ))}
             </div>
