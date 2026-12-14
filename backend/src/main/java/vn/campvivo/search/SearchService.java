@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Tìm kiếm gộp sản phẩm, combo, bài viết (FR-07, `GET /search`) và gợi ý khi gõ (`GET /search/suggestions`). Kết quả chính gọi lại dịch vụ
@@ -35,6 +36,8 @@ public class SearchService {
     static final double SUGGEST_SIMILARITY = 0.4;
     /** `similarity` tối thiểu để sửa một từ gõ sai thành từ trong kho. */
     static final double WORD_FIX_SIMILARITY = 0.4;
+    /** Số dòng gợi ý khi gõ giữ chỗ cho bài viết khi có bài khớp (không quá một phần ba `limit`). */
+    private static final int ARTICLE_SLOTS = 2;
     /** Chỉ sửa tối đa chừng này từ trong một từ khoá (tránh tốn truy vấn với từ khoá rất dài). */
     private static final int MAX_FIXED_WORDS = 6;
 
@@ -88,13 +91,20 @@ public class SearchService {
     }
 
     /**
-     * Gợi ý khi gõ: tối đa `limit` sản phẩm / combo đang bán. Thứ tự: tên bắt đầu bằng từ khoá, tên chứa từ khoá, thương hiệu chứa từ khoá,
-     * rồi tên gần giống (chỉ khi từ khoá đủ dài). Bài viết chưa có trong gợi ý (trang chi tiết bài viết chưa nối API).
+     * Gợi ý khi gõ: tối đa `limit` mục, sản phẩm / combo đang bán trước, rồi bài viết đã xuất bản. Trong mỗi nhóm: tên bắt đầu bằng từ
+     * khoá, tên chứa từ khoá, thương hiệu chứa từ khoá, rồi tên gần giống (chỉ khi từ khoá đủ dài). Bài viết được giữ chỗ
+     * `min(2, limit / 3)` dòng để không bị hàng hoá chiếm hết; nhóm nào thiếu thì nhóm kia lấp cho đủ `limit`.
      */
     public List<SearchResponse.Item> suggest(String rawQuery, int limit) {
         String folded = SearchText.fold(normalize(rawQuery));
-        return suggestionRepository.suggest(folded, folded.length() >= MIN_FUZZY_LENGTH, SUGGEST_SIMILARITY, limit).stream()
-                .map(h -> new SearchResponse.Item(h.type(), h.name(), h.slug(), h.imageUrl()))
+        boolean fuzzy = folded.length() >= MIN_FUZZY_LENGTH;
+        var goods = suggestionRepository.suggest(folded, fuzzy, SUGGEST_SIMILARITY, limit);
+        var articles = suggestionRepository.suggestArticles(folded, fuzzy, SUGGEST_SIMILARITY, limit);
+        int reserved = Math.min(Math.min(ARTICLE_SLOTS, limit / 3), articles.size());
+        int goodsCount = Math.min(goods.size(), limit - reserved);
+        int articleCount = Math.min(articles.size(), limit - goodsCount);
+        return Stream.concat(goods.stream().limit(goodsCount), articles.stream().limit(articleCount))
+                .map(h -> new SearchResponse.Item(h.type(), h.name(), h.slug(), h.imageUrl(), h.category()))
                 .toList();
     }
 

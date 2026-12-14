@@ -17,6 +17,13 @@ KHÔNG sửa/xoá dòng cũ — chỉ thêm dòng mới lên đầu danh sách b
 
 ---
 
+### 2026-12-14 — Người 3 (Claude Code) — search: thêm bài viết và trang chính sách vào gợi ý khi gõ (nhánh `feature/search-article-suggestions`)
+- Bối cảnh: tab "Bài viết" ở `/search` đã được Người 2 nối API (FR-21a, D-50) nên trang chi tiết bài viết đọc dữ liệu thật; gợi ý khi gõ trước đó chỉ có sản phẩm / combo vì sợ link 404.
+- Đã làm: `GET /search/suggestions` thêm `type=ARTICLE` (bài đã xuất bản, khớp tiêu đề, gồm trang chính sách `PAGE`) kèm `category` và ảnh đại diện. Hàng hoá đứng trước; bài viết được giữ `min(2, limit/3)` dòng để không bị
+  hàng hoá chiếm hết; bên nào thiếu thì bên kia lấp. Không cần migration (chỉ mục trigram tiêu đề có từ V14). Giao diện: nhãn "Bài viết" / "Trang thông tin", đường dẫn theo `articleUrl(category, slug)`; tab "Bài viết" gắn nhãn "Trang thông tin" cho trang chính sách.
+  `ArticleSearch` (tab Bài viết) KHÔNG đổi: vốn đã gồm cả `PAGE`, giữ theo đề xuất đã chốt với người dùng.
+- Lưu ý môi trường: tiện ích Java của VS Code tự biên dịch vào `backend/target/classes` khi có file đổi, làm test đang chạy bằng Maven hỏng giả (`NoClassDefFoundError: OrderStatus$1`, hàng trăm lỗi). Chạy test trên bản sao `backend` ngoài thư mục đang mở trong VS Code.
+
 ### 2026-12-12 — Nguyen Nhu Khanh + Claude Code — chatbot giai đoạn B (chất lượng trả lời / tư vấn)
 - Đã làm (nhánh `feature/chatbot-quality` từ `origin/feature/storefront-fe` @57e01f3, CHƯA commit — người dùng tự
   commit khi xong B): B1 tìm "đắt/rẻ/mới nhất trong loại" lọc liên quan trước (D-51); B2 `productStats`,

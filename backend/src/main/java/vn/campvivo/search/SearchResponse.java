@@ -20,8 +20,12 @@ public record SearchResponse(boolean success, Results data, Totals totals, PageR
     public record Suggestion(String q, Totals totals) {
     }
 
-    /** Một dòng gợi ý khi gõ (`GET /search/suggestions`): chỉ sản phẩm và combo đang bán. `type` là `PRODUCT` hoặc `COMBO`. */
-    public record Item(String type, String name, String slug, String imageUrl) {
+    /**
+     * Một dòng gợi ý khi gõ (`GET /search/suggestions`): sản phẩm, combo đang bán hoặc bài viết đã xuất bản. `type` là `PRODUCT`,
+     * `COMBO` hoặc `ARTICLE`; `category` chỉ có ở bài viết (để dựng đường dẫn) và bị bỏ khỏi JSON ở hai loại kia.
+     */
+    public record Item(String type, String name, String slug, String imageUrl,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) String category) {
     }
 
     public record Results(List<ItemSummary> products, List<ComboSummary> combos, List<ArticleResponses.Summary> articles) {

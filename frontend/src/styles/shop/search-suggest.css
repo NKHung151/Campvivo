@@ -86,3 +86,13 @@
     max-height: calc(100vh - 100px);
   }
 }
+
+/* Nhãn trang chính sách trong tab "Bài viết" của /search, để không lẫn với bài kiến thức. */
+.cv-article-kind {
+  display: inline-block;
+  font-size: 11px;
+  color: #2f6a3f;
+  border: 1px solid #b9d3bf;
+  border-radius: 10px;
+  padding: 1px 7px;
+}

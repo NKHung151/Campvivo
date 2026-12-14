@@ -1,4 +1,4 @@
-import type { ApiSuccessBody } from "./common";
+import type { ApiSuccessBody, ArticleCategory } from "./common";
 import type { ArticleSummary, ComboSummary, ItemSummary } from "./catalog";
 
 /** Tìm kiếm gộp `GET /search` — docs/02-ky-thuat/api.md mục 4.3 (FR-07). */
@@ -30,12 +30,14 @@ export interface SearchSuggestion {
 /** Cả body: `data`, `totals`, `pagination` (chỉ có khi hỏi một `type`) và `suggestion` (xem {@link SearchSuggestion}). */
 export type SearchBody = ApiSuccessBody<SearchResults> & { totals: SearchTotals; suggestion?: SearchSuggestion };
 
-/** Một dòng gợi ý khi gõ (`GET /search/suggestions`): chỉ sản phẩm và combo đang bán. */
+/** Một dòng gợi ý khi gõ (`GET /search/suggestions`): sản phẩm, combo đang bán và bài viết đã xuất bản (gồm trang thông tin). */
 export interface SearchSuggestionItem {
-  type: "PRODUCT" | "COMBO";
+  type: "PRODUCT" | "COMBO" | "ARTICLE";
   name: string;
   slug: string;
   imageUrl: string | null;
+  /** Chỉ có ở bài viết: quyết định đường dẫn (/blog, /journal, /guides, /pages) và nhãn hiển thị. */
+  category?: ArticleCategory;
 }
 
 export interface SearchQuery {

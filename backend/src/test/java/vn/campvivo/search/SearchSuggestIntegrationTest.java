@@ -104,10 +104,14 @@ class SearchSuggestIntegrationTest {
     }
 
     private void article(String title, String slug, boolean published) {
+        article(title, slug, published, "BLOG", null);
+    }
+
+    private void article(String title, String slug, boolean published, String category, String thumbnailUrl) {
         jdbc.update("""
-                INSERT INTO articles (user_id, title, slug, summary, content, category, is_published, published_at)
-                VALUES (?, ?, ?, 'Tóm tắt', 'Nội dung', 'BLOG', ?, CASE WHEN ? THEN now() END)""",
-                author.getId(), title, slug, published, published);
+                INSERT INTO articles (user_id, title, slug, summary, content, category, thumbnail_url, is_published, published_at)
+                VALUES (?, ?, ?, 'Tóm tắt', 'Nội dung', ?, ?, ?, CASE WHEN ? THEN now() END)""",
+                author.getId(), title, slug, category, thumbnailUrl, published, published);
     }
 
     // --- Gọi API ---
@@ -195,19 +199,91 @@ class SearchSuggestIntegrationTest {
     }
 
     @Test
-    void onlyActiveProductsAndCombosAreSuggestedNeverArticles() throws Exception {
-        List<String> slugs = slugsOf(suggest(tag, 10));
-
-        assertThat(slugs).containsExactlyInAnyOrder("leu-" + tag, "sieu-leu-" + tag, "naturehike-cam-trai-" + tag,
-                "bepgasxyzabc-" + tag, "den-pin-" + tag, "balo-leo-nui-" + tag, "combo-leu-" + tag);
-        assertThat(slugs).as("hàng ẩn không được gợi ý").doesNotContain("leu-an-" + tag, "combo-an-" + tag);
-        assertThat(slugs).as("bài viết chưa có trong gợi ý").doesNotContain("leu-cam-trai-bai-" + tag, "bai-nhap-leu-" + tag);
+    void onlyActiveProductsCombosAndPublishedArticlesAreSuggested() throws Exception {
         MvcResult r = suggest(tag, 10);
-        for (JsonNode n : json(r).get("data")) {
-            assertThat(n.get("type").asText()).isIn("PRODUCT", "COMBO");
-        }
+
+        assertThat(slugsOf(r)).containsExactlyInAnyOrder("leu-" + tag, "sieu-leu-" + tag, "naturehike-cam-trai-" + tag,
+                "bepgasxyzabc-" + tag, "den-pin-" + tag, "balo-leo-nui-" + tag, "combo-leu-" + tag, "leu-cam-trai-bai-" + tag);
+        assertThat(slugsOf(r)).as("hàng ẩn và bài nháp không được gợi ý")
+                .doesNotContain("leu-an-" + tag, "combo-an-" + tag, "bai-nhap-leu-" + tag);
         assertThat(itemBySlug(r, "combo-leu-" + tag).get("type").asText()).isEqualTo("COMBO");
         assertThat(itemBySlug(r, "leu-" + tag).get("type").asText()).isEqualTo("PRODUCT");
+        assertThat(itemBySlug(r, "leu-" + tag).has("category")).as("sản phẩm không có category").isFalse();
+        JsonNode article = itemBySlug(r, "leu-cam-trai-bai-" + tag);
+        assertThat(article.get("type").asText()).isEqualTo("ARTICLE");
+        assertThat(article.get("category").asText()).isEqualTo("BLOG");
+        assertThat(article.get("name").asText()).isEqualTo("Lều Cắm Trại Cho Người Mới " + tag);
+        assertThat(article.get("imageUrl").isNull()).as("bài không có ảnh đại diện thì null").isTrue();
+    }
+
+    @Test
+    void informationPagesAreSuggestedWithTheirCategoryAndThumbnail() throws Exception {
+        String thumb = "https://img.example/doi-tra-" + tag + ".jpg";
+        article("Chính sách đổi trả hàng " + tag, "doi-tra-" + tag, true, "PAGE", thumb);
+
+        for (String q : List.of("đổi trả hàng " + tag, "doi tra hang " + tag)) {
+            MvcResult r = suggest(q);
+            JsonNode page = itemBySlug(r, "doi-tra-" + tag);
+            assertThat(page.get("type").asText()).as(q).isEqualTo("ARTICLE");
+            assertThat(page.get("category").asText()).as(q).isEqualTo("PAGE");
+            assertThat(page.get("imageUrl").asText()).as(q).isEqualTo(thumb);
+        }
+    }
+
+    @Test
+    void goodsComeFirstAndArticlesKeepTwoRowsWhenBothMatch() throws Exception {
+        article("Mẹo một " + tag, "meo-mot-" + tag, true);
+        article("Mẹo hai " + tag, "meo-hai-" + tag, true);
+
+        // 7 hàng hoá và 3 bài khớp, limit 6: 4 hàng hoá rồi 2 bài (bài không bị hàng hoá chiếm hết)
+        List<String> types = typesOf(suggest(tag, 6));
+        assertThat(types).hasSize(6);
+        assertThat(types.subList(0, 4)).doesNotContain("ARTICLE");
+        assertThat(types.subList(4, 6)).containsOnly("ARTICLE");
+
+        // limit 10: hàng hoá lấy hết 7, bài lấp 3 chỗ còn lại
+        List<String> ten = typesOf(suggest(tag, 10));
+        assertThat(ten).hasSize(10);
+        assertThat(ten.subList(7, 10)).containsOnly("ARTICLE");
+
+        // limit 9: chỗ giữ cho bài tối đa 2 (không phải 9 / 3 = 3), nên 7 hàng hoá rồi 2 bài
+        List<String> nine = typesOf(suggest(tag, 9));
+        assertThat(nine).hasSize(9);
+        assertThat(nine.subList(0, 7)).doesNotContain("ARTICLE");
+        assertThat(nine.subList(7, 9)).containsOnly("ARTICLE");
+
+        // limit 2: dưới ba dòng thì không giữ chỗ, hàng hoá đứng trước
+        assertThat(typesOf(suggest(tag, 2))).doesNotContain("ARTICLE");
+    }
+
+    @Test
+    void articlesFillTheListWhenGoodsDoNotMatch() throws Exception {
+        article("Zqxwv một " + tag, "zqxwv-mot-" + tag, true);
+        article("Zqxwv hai " + tag, "zqxwv-hai-" + tag, true);
+        article("Zqxwv ba " + tag, "zqxwv-ba-" + tag, true);
+
+        // Từ khoá 3 ký tự: không khớp gần giống, chỉ ba bài này chứa "zqx"
+        assertThat(slugsOf(suggest("zqx"))).containsExactlyInAnyOrder("zqxwv-mot-" + tag, "zqxwv-hai-" + tag, "zqxwv-ba-" + tag);
+    }
+
+    @Test
+    void aTitleStartingWithTheKeywordComesBeforeOneThatOnlyContainsIt() throws Exception {
+        article("Aaa đầu tiên jqkz " + tag, "aaa-jqkz-" + tag, true);
+        article("Jqkz đứng đầu " + tag, "jqkz-dau-" + tag, true);
+
+        assertThat(slugsOf(suggest("jqk"))).containsExactly("jqkz-dau-" + tag, "aaa-jqkz-" + tag);
+    }
+
+    @Test
+    void aMistypedArticleTitleIsStillSuggested() throws Exception {
+        article("Kinh nghiệm trekking Tà Năng " + tag, "ta-nang-" + tag, true);
+
+        // "treking" thiếu một chữ k: không nằm trong tiêu đề nhưng đủ gần (từ khoá từ 4 ký tự)
+        assertThat(slugsOf(suggest("treking " + tag))).contains("ta-nang-" + tag);
+    }
+
+    private List<String> typesOf(MvcResult result) throws Exception {
+        return StreamSupport.stream(json(result).at("/data").spliterator(), false).map(n -> n.get("type").asText()).toList();
     }
 
     @Test
@@ -223,7 +299,7 @@ class SearchSuggestIntegrationTest {
     @Test
     void theLimitCapsTheNumberOfSuggestions() throws Exception {
         assertThat(slugsOf(suggest(tag, 2))).hasSize(2);
-        assertThat(slugsOf(suggest(tag, 10))).hasSize(7);
+        assertThat(slugsOf(suggest(tag, 10))).hasSize(8); // 7 hàng hoá + 1 bài đã xuất bản
         assertThat(slugsOf(suggest(tag))).as("mặc định 6").hasSize(6);
     }
 
@@ -250,11 +326,12 @@ class SearchSuggestIntegrationTest {
         product("Aqxz Bqxz " + tag, "aqxz-bqxz-" + tag, null, true, null);
         product("Axb " + tag, "axb-" + tag, null, true, null);
         product("Abxy " + tag, "abxy-" + tag, null, true, null);
+        article("Axb bài " + tag, "axb-bai-" + tag, true);
         assertThat(slugsOf(suggest("a%b"))).as("% là ký tự thường").doesNotContain("aqxz-bqxz-" + tag);
-        assertThat(slugsOf(suggest("a_b"))).as("_ là ký tự thường").doesNotContain("axb-" + tag);
+        assertThat(slugsOf(suggest("a_b"))).as("_ là ký tự thường").doesNotContain("axb-" + tag, "axb-bai-" + tag);
         assertThat(slugsOf(suggest("a\\b"))).as("\\ là ký tự thường").doesNotContain("abxy-" + tag);
         // Kiểm chứng ngược: từ khoá thường cùng độ dài vẫn khớp, để chắc test không xanh chỉ vì sản phẩm không bao giờ khớp
-        assertThat(slugsOf(suggest("axb"))).contains("axb-" + tag);
+        assertThat(slugsOf(suggest("axb"))).contains("axb-" + tag, "axb-bai-" + tag);
 
         MvcResult injection = suggest("'; DROP TABLE products; --");
         assertThat(status(injection)).isEqualTo(200);

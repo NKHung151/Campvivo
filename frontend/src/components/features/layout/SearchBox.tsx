@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import "@/styles/shop/search-suggest.css";
 import { SearchIcon } from "@/components/ui/icons";
+import { articleUrl } from "@/lib/articles";
 import { comboHref, productHref } from "@/lib/format";
 import { fetchSuggestions } from "@/services/searchService";
 import { MIN_SEARCH_LENGTH, type SearchSuggestionItem } from "@/types/api/search";
@@ -13,10 +14,20 @@ import { MIN_SEARCH_LENGTH, type SearchSuggestionItem } from "@/types/api/search
 /** Chờ người dùng ngừng gõ chừng này mili giây rồi mới hỏi server, để không gọi API ở mỗi phím. */
 const DEBOUNCE_MS = 250;
 
-const hrefOf = (item: SearchSuggestionItem) => (item.type === "COMBO" ? comboHref(item.slug) : productHref(item.slug));
+const hrefOf = (item: SearchSuggestionItem) => {
+  if (item.type === "ARTICLE") return articleUrl(item.category ?? "BLOG", item.slug);
+  return item.type === "COMBO" ? comboHref(item.slug) : productHref(item.slug);
+};
+
+/** Nhãn bên phải một gợi ý; sản phẩm (loại chính) không cần nhãn. */
+const kindOf = (item: SearchSuggestionItem) => {
+  if (item.type === "COMBO") return "Combo";
+  if (item.type === "ARTICLE") return item.category === "PAGE" ? "Trang thông tin" : "Bài viết";
+  return null;
+};
 
 /**
- * Ô tìm kiếm ở header kèm gợi ý khi gõ (FR-07, `GET /search/suggestions`): từ 2 ký tự hiện tối đa vài sản phẩm / combo; mũi tên lên xuống để
+ * Ô tìm kiếm ở header kèm gợi ý khi gõ (FR-07, `GET /search/suggestions`): từ 2 ký tự hiện tối đa vài sản phẩm / combo / bài viết; mũi tên lên xuống để
  * chọn, Enter mở mục đang chọn (không chọn gì thì tìm theo từ khoá), Esc đóng, bấm ra ngoài cũng đóng. Mất mạng hay lỗi server chỉ làm danh
  * sách gợi ý biến mất: ô tìm kiếm vẫn gửi được như form thường.
  */
@@ -163,7 +174,7 @@ export function SearchBox({ initialQuery = "" }: { initialQuery?: string }) {
               >
                 <span className="cv-suggest__thumb">{it.imageUrl && <img loading="lazy" alt="" src={it.imageUrl} />}</span>
                 <span className="cv-suggest__name">{it.name}</span>
-                {it.type === "COMBO" && <span className="cv-suggest__kind">Combo</span>}
+                {kindOf(it) && <span className="cv-suggest__kind">{kindOf(it)}</span>}
               </Link>
             </li>
           ))}

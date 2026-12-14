@@ -26,7 +26,7 @@ public class SearchController {
         this.searchService = searchService;
     }
 
-    /** Gợi ý khi gõ ở ô tìm kiếm: tối đa `limit` (mặc định 6, tối đa 10) sản phẩm / combo đang bán; `q` kiểm như `GET /search`. */
+    /** Gợi ý khi gõ ở ô tìm kiếm: tối đa `limit` (mặc định 6, tối đa 10) sản phẩm / combo đang bán và bài viết đã xuất bản; `q` kiểm như `GET /search`. */
     @GetMapping("/suggestions")
     public ApiResponse<List<SearchResponse.Item>> suggestions(
             @RequestParam(required = false) String q,
