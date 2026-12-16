@@ -42,6 +42,24 @@ Hai quyết định dưới được viết trên nhánh `feature/chatbot-rag` v
 này đã được GHN/VNPay dùng nên đổi thành D-48/D-49. Tham chiếu D-27/D-28 ở chỗ khác là GHN/VNPay — trừ comment trong
 `chatbot-service/.../db/chatbot/V1__chatbot_extensions.sql` (giữ nguyên để không đổi checksum Flyway).
 
+### 2026-12-16 — D-55: Chi phí OpenAI thật trên dashboard, admin bật/tắt chatbot, key OpenAI trong `.env` gốc
+- **Bối cảnh:** admin cần biết chatbot tốn bao nhiêu tiền và tắt được chatbot khi cần (hết ngân sách, bảo trì) mà không
+  phải dừng service; key OpenAI đang nằm trong `application-dev.yml` riêng của chatbot-service.
+- **Quyết định:**
+  - Chi phí lấy từ **OpenAI Costs API** (`GET /v1/organization/costs`, bucket `1d`) qua chatbot-service
+    (`GET /api/admin/chatbot/costs`), cần Admin key `OPENAI_ADMIN_KEY` (khác key chat). Ngày theo UTC như OpenAI; cache
+    5 phút. Không có key → trả `configured: false`, dashboard hướng dẫn cấu hình.
+  - Thẻ "Chi phí OpenAI" nằm trên dashboard `/admin` (không thêm trang), dùng chung khoảng ngày / cách gom với doanh thu;
+    công tắc bật/tắt chatbot ở góc phải thẻ (tắt có hỏi xác nhận).
+  - Trạng thái lưu ở bảng 1 dòng `chatbot_settings` (bảng `chatbot_*`, ngoài 22 bảng — như D-49), đọc mỗi request nên có
+    hiệu lực ngay. Tắt → tạo hội thoại / gửi tin trả 503 `CHATBOT_DISABLED`; widget hỏi `GET /api/chatbot/status`
+    (công khai) để ẩn nút chat. Job embed sản phẩm vẫn chạy (chi phí rất nhỏ, giữ dữ liệu sẵn sàng khi bật lại).
+  - chatbot-service nạp `.env` gốc repo như backend; `application-dev.yml` không còn chứa key OpenAI.
+- **Lý do:** Costs API là số tiền thật OpenAI tính (gồm cả embedding), khỏi tự nhân bảng giá; lưu bật/tắt trong DB để đổi
+  lúc chạy và kiểm ở server (khách gọi thẳng API cũng bị chặn).
+- **Phương án khác đã cân nhắc:** ước tính từ `prompt_tokens`/`completion_tokens` × bảng giá (không cần Admin key nhưng
+  chỉ là ước tính, thiếu embedding); cờ trong `application.yml` (phải khởi động lại); trang cài đặt chatbot riêng.
+
 ### 2026-12-11 — D-54: Chatbot lọc theo thông số (số người, trọng lượng, dung tích, nhiệt độ) lúc hỏi, không thêm bảng
 - **Bối cảnh:** khách hỏi "lều cho 2 người", "balo từ 30L", "túi ngủ dưới 1kg", "túi ngủ đi núi 5 độ" — `searchProducts`
   chỉ lọc danh mục/giá/hãng, model phải đoán thông số từ tên. Thông số nằm trong `products.specs` (JSON tự do) và tên,

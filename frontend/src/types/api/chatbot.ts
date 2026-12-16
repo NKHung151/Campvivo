@@ -94,3 +94,27 @@ export interface RetrievalHit {
   /** 0..1, cao = giống hơn. */
   score: number;
 }
+
+/** Bật/tắt chatbot (D-55). */
+export interface ChatbotStatus {
+  enabled: boolean;
+}
+
+export interface ChatbotSettings {
+  enabled: boolean;
+  updatedAt: string;
+}
+
+/** Chi phí OpenAI theo ngày UTC (Costs API, D-55). `amount` theo `currency` (thường "usd"). */
+export interface OpenAiDailyCost {
+  date: string;
+  amount: number;
+}
+
+/** `configured = false`: chưa đặt OPENAI_ADMIN_KEY — `days` rỗng. */
+export interface OpenAiCostReport {
+  configured: boolean;
+  currency: string | null;
+  total: number;
+  days: OpenAiDailyCost[];
+}

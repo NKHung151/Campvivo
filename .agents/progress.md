@@ -17,6 +17,15 @@ KHÔNG sửa/xoá dòng cũ — chỉ thêm dòng mới lên đầu danh sách b
 
 ---
 
+### 2026-12-16 — Nguyen Nhu Khanh — chatbot: chi phí OpenAI trên dashboard, bật/tắt chatbot, key trong `.env` (nhánh `feature/chatbot-admin`, CHƯA commit)
+- Đã làm (D-55): chatbot-service V3 `chatbot_settings`; `GET /api/chatbot/status` (công khai), `GET|PUT /api/admin/chatbot/settings`,
+  `GET /api/admin/chatbot/costs` (OpenAI Costs API, Admin key `OPENAI_ADMIN_KEY`, ngày UTC, cache 5 phút); tắt → 503
+  `CHATBOT_DISABLED` khi tạo hội thoại / gửi tin. Nạp `.env` gốc (`spring.config.import`). Frontend: thẻ "Chi phí OpenAI" +
+  công tắc trên `/admin`, `ChatLauncher` ẩn khi tắt. Docs: api 4.13, database 3.24, tech-stack, README, `.env.example`.
+- Kiểm tra: chatbot-service test (bản sao ngoài VS Code) 110/112 → sửa 2 assert `ChatbotSchemaIT` (thêm bảng / V3); tsc + eslint sạch.
+- Còn dang dở: chạy thật với Admin key (chưa gọi Costs API thật — tham số `project_ids` lặp không ngoặc); xem bố cục thẻ bằng mắt; commit.
+- Plan liên quan: .agents/plans/active/chatbot-admin.md
+
 ### 2026-12-14 — Người 3 (Claude Code) — search: thêm bài viết và trang chính sách vào gợi ý khi gõ (nhánh `feature/search-article-suggestions`)
 - Bối cảnh: tab "Bài viết" ở `/search` đã được Người 2 nối API (FR-21a, D-50) nên trang chi tiết bài viết đọc dữ liệu thật; gợi ý khi gõ trước đó chỉ có sản phẩm / combo vì sợ link 404.
 - Đã làm: `GET /search/suggestions` thêm `type=ARTICLE` (bài đã xuất bản, khớp tiêu đề, gồm trang chính sách `PAGE`) kèm `category` và ảnh đại diện. Hàng hoá đứng trước; bài viết được giữ `min(2, limit/3)` dòng để không bị

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -42,6 +43,8 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers("/error", "/actuator/health",
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        // Widget storefront hỏi chatbot đang bật hay tắt (D-55), kể cả khách chưa đăng nhập
+                        .requestMatchers(HttpMethod.GET, "/api/chatbot/status").permitAll()
                         .requestMatchers("/api/admin/chatbot/**").hasRole("ADMIN")
                         .requestMatchers("/api/chatbot/**").hasRole("CUSTOMER")
                         .anyRequest().denyAll())

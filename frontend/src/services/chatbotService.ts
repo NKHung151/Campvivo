@@ -4,7 +4,7 @@ import { ApiError, CLIENT_ERROR_CODES, networkError, toApiError } from "@/servic
 import { chatbotHttp, reportUnauthorized } from "@/services/chatbotHttp";
 import { readSse } from "@/services/sseReader";
 import type { Page } from "@/types/api/common";
-import type { ChatCard, ChatConversation, ChatMessage, ChatSource, ChatStreamEvent } from "@/types/api/chatbot";
+import type { ChatCard, ChatConversation, ChatMessage, ChatSource, ChatStreamEvent, ChatbotStatus } from "@/types/api/chatbot";
 
 /** Chatbot cho khách hàng (CUSTOMER) — docs/02-ky-thuat/api.md mục 4.13. */
 
@@ -108,4 +108,9 @@ function parseJson(data: string): unknown {
   } catch {
     return null;
   }
+}
+
+/** Chatbot đang bật hay admin đã tắt (D-55) — công khai, không cần đăng nhập. */
+export function getChatbotStatus(): Promise<ChatbotStatus> {
+  return chatbotHttp.get<ChatbotStatus>("/chatbot/status");
 }

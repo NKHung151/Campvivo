@@ -8,6 +8,9 @@ app:
   jwt:
     secret: test_secret_with_at_least_32_characters_ok
   chatbot:
+    cost:
+      # Không gọi OpenAI thật dù .env có OPENAI_ADMIN_KEY (client chi phí test bằng MockRestServiceServer)
+      admin-key: ""
     embedding:
       # Job embedding chạy tay trong test, không để chạy nền chen vào
       enabled: false

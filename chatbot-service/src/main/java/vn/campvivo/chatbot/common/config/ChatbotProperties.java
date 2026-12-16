@@ -40,8 +40,26 @@ public record ChatbotProperties(
             @Valid @DefaultValue RateLimit rateLimit,
             @Valid @DefaultValue Knowledge knowledge,
             @Valid @DefaultValue Embedding embedding,
-            @Valid @DefaultValue Catalog catalog
+            @Valid @DefaultValue Catalog catalog,
+            @Valid @DefaultValue Cost cost
     ) {}
+
+    /**
+     * Chi phí OpenAI thật cho dashboard (D-55) — gọi Costs API bằng Admin key (`OPENAI_ADMIN_KEY`, khác key chat).
+     * `adminKey` trống → dashboard báo "chưa cấu hình". `projectId` trống → cộng mọi project của tổ chức.
+     */
+    public record Cost(
+            @DefaultValue("") String adminKey,
+            @DefaultValue("") String projectId,
+            @NotEmpty @DefaultValue("https://api.openai.com/v1") String baseUrl,
+            @DefaultValue("20s") Duration timeout,
+            /** Giữ kết quả theo khoảng ngày để tải lại dashboard không gọi OpenAI liên tục; 0 = không cache. */
+            @DefaultValue("5m") Duration cacheTtl
+    ) {
+        public boolean configured() {
+            return adminKey != null && !adminKey.isBlank();
+        }
+    }
 
     /**
      * Tìm sản phẩm theo câu tìm (D-51): chỉ giữ sản phẩm có điểm liên quan ≥ `minRelevance` (0..1, điểm = 0.7 × giống

@@ -17,6 +17,7 @@ import vn.campvivo.chatbot.common.dto.PageResponse;
 import vn.campvivo.chatbot.conversation.ConversationModels.ConversationResponse;
 import vn.campvivo.chatbot.conversation.ConversationModels.MessageResponse;
 import vn.campvivo.chatbot.security.CurrentUserId;
+import vn.campvivo.chatbot.settings.ChatbotSettingsService;
 
 import java.util.List;
 import java.util.UUID;
@@ -30,10 +31,13 @@ public class ConversationController {
 
     private final ConversationService conversations;
     private final ChatStreamService chat;
+    private final ChatbotSettingsService settings;
 
-    public ConversationController(ConversationService conversations, ChatStreamService chat) {
+    public ConversationController(ConversationService conversations, ChatStreamService chat,
+                                  ChatbotSettingsService settings) {
         this.conversations = conversations;
         this.chat = chat;
+        this.settings = settings;
     }
 
     public record SendMessageRequest(String content) {}
@@ -48,6 +52,7 @@ public class ConversationController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<ConversationResponse> create(@CurrentUserId Long userId) {
+        settings.requireEnabled();
         return ApiResponse.of(conversations.create(userId));
     }
 
@@ -69,6 +74,8 @@ public class ConversationController {
     @PostMapping("/{id}/messages")
     public SseEmitter send(@CurrentUserId Long userId, @PathVariable UUID id,
                            @RequestBody SendMessageRequest request) {
+        // Admin tắt chatbot (D-55) → không gọi model; xem lại lịch sử / xoá hội thoại vẫn được
+        settings.requireEnabled();
         return chat.send(userId, id, request == null ? null : request.content());
     }
 }
