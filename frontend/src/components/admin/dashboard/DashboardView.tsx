@@ -7,6 +7,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import { Alert, Card, Col, DatePicker, Empty, Row, Segmented, Space, Spin, Statistic, Table, Tag, Tooltip, Typography } from "antd";
 import dynamic from "next/dynamic";
 import { PageHeader } from "@/components/admin/common/PageHeader";
+import { OpenAiCostCard } from "@/components/admin/dashboard/OpenAiCostCard";
 import { getAnalyticsSummary, getRevenueSeries, getTopItems } from "@/services/admin/adminAnalyticsService";
 import { getErrorMessage } from "@/lib/errorMessages";
 import { ORDER_STATUS, ORDER_STATUSES } from "@/lib/orderStatus";
@@ -42,7 +43,7 @@ const periodLabel = (p: string, g: AnalyticsGroupBy) =>
 
 /**
  * Dashboard (FR-24, chỉ ADMIN): khoảng ngày → 4 ô số liệu, biểu đồ doanh thu + số đơn hoàn tất theo ngày / tháng / năm,
- * số đơn theo trạng thái, top 10 mặt hàng bán chạy. Doanh thu = đơn COMPLETED theo ngày hoàn tất (giờ Việt Nam).
+ * số đơn theo trạng thái, chi phí OpenAI + công tắc bật/tắt chatbot (D-55), top 10 mặt hàng bán chạy. Doanh thu = đơn COMPLETED theo ngày hoàn tất (giờ Việt Nam).
  */
 export function DashboardView() {
   const [range, setRange] = useState<[Dayjs, Dayjs]>(PRESETS[1].value);
@@ -197,6 +198,8 @@ export function DashboardView() {
           </Card>
         </Col>
       </Row>
+
+      <OpenAiCostCard from={params.from} to={params.to} groupBy={effectiveGroup} />
 
       <Card title="Top 10 mặt hàng bán chạy" style={{ marginTop: 16 }} extra={<Typography.Text type="secondary">Theo số lượng trong đơn hoàn tất</Typography.Text>}>
         <Table<TopItem>

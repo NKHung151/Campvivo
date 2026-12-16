@@ -67,8 +67,13 @@ chuỗi `GHN_*` viết trong nháy (`KEY="..."`) được tự bỏ nháy; giá 
 | `app.chatbot.knowledge.top-k` / `similarity-threshold` | `5` / `0.3` | Truy hồi tài liệu (độ giống cosine; xem điểm ở "Hỏi thử" để chỉnh) |
 | `app.chatbot.embedding.enabled` / `refresh-interval` | `true` / `10m` | Job embed lại sản phẩm/combo đã đổi (chạy khi khởi động rồi lặp theo chu kỳ) |
 | `app.chatbot.catalog.min-relevance` / `relevance-pool` | `0.3` / `40` | Tìm sản phẩm theo câu tìm: điểm liên quan tối thiểu (0..1) và số mẫu liên quan nhất được giữ trước khi sắp xếp (D-51) |
+| `app.chatbot.cost.admin-key` | env `OPENAI_ADMIN_KEY`, mặc định trống | Admin key OpenAI (`sk-admin-…`) cho Costs API — dashboard xem chi phí thật (D-55). Trống → dashboard báo chưa cấu hình |
+| `app.chatbot.cost.project-id` | env `OPENAI_PROJECT_ID`, mặc định trống | Chỉ tính chi phí 1 project OpenAI; trống = cả tổ chức |
+| `app.chatbot.cost.timeout` / `cache-ttl` | `20s` / `5m` | Thời gian chờ OpenAI; giữ kết quả theo khoảng ngày (0 = không cache) |
 
-Chatbot-service KHÔNG đọc `.env`: đặt `OPENAI_API_KEY`, `JWT_SECRET` bằng biến môi trường hoặc trong
-`application-dev.yml` (không commit, mẫu `application-dev.yml.example`) — xem `chatbot-service/README.md`.
+Chatbot-service tự nạp file `.env` ở gốc repo giống backend (`spring.config.import:
+optional:file:../.env[.properties]`, D-55): đặt `OPENAI_API_KEY`, `OPENAI_ADMIN_KEY` ở đó. `application-dev.yml` (không
+commit, mẫu `application-dev.yml.example`) chỉ còn datasource và `app.jwt.secret`; KHÔNG đặt
+`spring.ai.openai.api-key` trong đó (sẽ đè giá trị ở `.env`) — xem `chatbot-service/README.md`.
 
 Lý do các lựa chọn: `docs/99-ghi-chu/decisions.md`.

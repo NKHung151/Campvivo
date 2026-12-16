@@ -2,8 +2,10 @@ import { chatbotHttp } from "@/services/chatbotHttp";
 import type { Page } from "@/types/api/common";
 import type {
   ChatbotDocument,
+  ChatbotSettings,
   ChatbotDocumentDetail,
   ChatbotDocumentQuery,
+  OpenAiCostReport,
   RetrievalHit,
   UpdateChatbotDocumentRequest,
 } from "@/types/api/chatbot";
@@ -55,4 +57,18 @@ export function downloadDocumentFile(id: number) {
 /** Admin hỏi thử xem bot tìm được đoạn nào (không gọi model chat). */
 export function searchTest(question: string): Promise<RetrievalHit[]> {
   return chatbotHttp.post<RetrievalHit[]>(`${BASE}/search-test`, { question });
+}
+
+/** Bật/tắt chatbot (D-55). */
+export function getChatbotSettings(): Promise<ChatbotSettings> {
+  return chatbotHttp.get<ChatbotSettings>("/admin/chatbot/settings");
+}
+
+export function updateChatbotSettings(enabled: boolean): Promise<ChatbotSettings> {
+  return chatbotHttp.put<ChatbotSettings>("/admin/chatbot/settings", { enabled });
+}
+
+/** Chi phí OpenAI thật theo ngày UTC (OpenAI Costs API qua chatbot-service). `from`/`to`: YYYY-MM-DD. */
+export function getOpenAiCosts(params: { from: string; to: string }): Promise<OpenAiCostReport> {
+  return chatbotHttp.get<OpenAiCostReport>("/admin/chatbot/costs", { params, timeout: 60_000 });
 }

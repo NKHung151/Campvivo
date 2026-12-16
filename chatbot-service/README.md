@@ -15,13 +15,16 @@ mục, user; chỉ ghi các bảng `chatbot_*`. Quyết định và lý do: `doc
 2. **Backend chạy trước** (tạo bảng + seed): xem `docs/04-van-hanh/local-development.md`.
 3. **Cấu hình**: copy `src/main/resources/application-dev.yml.example` thành `application-dev.yml` (không commit), điền:
    - `app.jwt.secret` — **giống hệt** `app.jwt.secret` của backend;
-   - OpenAI key: thay `sk-your-key` ở `spring.ai.openai.api-key` trong `application-dev.yml` (file không được commit).
-     Hoặc xoá dòng đó và dùng biến môi trường `OPENAI_API_KEY`. Spring Boot KHÔNG đọc file `.env`. Đổi model:
-     `OPENAI_CHAT_MODEL`.
+   - OpenAI key: điền `OPENAI_API_KEY` trong file `.env` ở **gốc repo** (copy từ `.env.example`) — chatbot-service tự
+     nạp file này như backend (D-55). Đừng đặt `spring.ai.openai.api-key` trong `application-dev.yml` (sẽ đè `.env`).
+     Đổi model: `OPENAI_CHAT_MODEL`.
+   - Chi phí OpenAI trên dashboard admin (tuỳ chọn): `OPENAI_ADMIN_KEY` = Admin key `sk-admin-…` (chủ tổ chức OpenAI
+     tạo ở https://platform.openai.com/settings/organization/admin-keys), `OPENAI_PROJECT_ID` để chỉ tính 1 project.
 4. **Chạy**: `cd chatbot-service` rồi `mvn spring-boot:run` (lần đầu Flyway tạo bảng `chatbot_*`, lịch sử ở
    `flyway_schema_history_chatbot`). Swagger: http://localhost:8090/swagger-ui.html.
 5. **Frontend**: `NEXT_PUBLIC_CHATBOT_API_URL=http://localhost:8090/api` (mặc định đã đúng). Đăng nhập tài khoản
-   khách → nút "Hỏi trợ lý" góc phải storefront. Admin → menu **Chatbot AI → Tài liệu cho chatbot**.
+   khách → nút "Hỏi trợ lý" góc phải storefront. Admin → menu **Chatbot AI → Tài liệu cho chatbot**; thẻ **Chi phí
+   OpenAI** trên Dashboard có công tắc bật/tắt chatbot.
 
 Không có `OPENAI_API_KEY` app vẫn chạy: chat trả sự kiện lỗi `AI_UNAVAILABLE`, tài liệu tải lên báo `FAILED` (nạp lại
 sau khi có key); tìm sản phẩm vẫn chạy bằng chữ.

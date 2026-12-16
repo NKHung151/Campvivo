@@ -544,6 +544,14 @@ Bot truy hồi chunk của tài liệu `is_active AND chunk_count > 0` (D-53). C
 
 Giới hạn số tin của khách (`app.chatbot.rate-limit.*`) đếm trên tin `USER` của bảng này.
 
+**`chatbot_settings`** — cài đặt admin đổi lúc chạy (D-55), đúng 1 dòng
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| id | SMALLINT | PK, mặc định 1, `CHECK (id = 1)` |
+| enabled | BOOLEAN | mặc định true; false = khách không chat được |
+| updated_by | BIGINT | N — FK → users(id) `ON DELETE SET NULL` |
+| updated_at | timestamptz | |
+
 ## 4. Quy tắc nghiệp vụ bắt buộc
 
 Mọi tham số có tên `app.*` là cấu hình trong `application.yml` (không hardcode — rule general.md).

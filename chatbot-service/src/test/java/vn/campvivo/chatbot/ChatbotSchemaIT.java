@@ -19,7 +19,7 @@ class ChatbotSchemaIT extends IntegrationTest {
                 WHERE table_schema = 'public' AND table_name LIKE 'chatbot_%' ORDER BY table_name
                 """).query(String.class).list();
         assertThat(tables).containsExactly("chatbot_conversations", "chatbot_document_chunks", "chatbot_documents",
-                "chatbot_item_embeddings", "chatbot_messages");
+                "chatbot_item_embeddings", "chatbot_messages", "chatbot_settings");
 
         List<String> extensions = jdbc.sql("SELECT extname FROM pg_extension").query(String.class).list();
         assertThat(extensions).contains("vector", "pg_trgm", "unaccent");
@@ -29,7 +29,7 @@ class ChatbotSchemaIT extends IntegrationTest {
     void keepsSeparateFlywayHistoryAndDoesNotTouchBackendHistory() {
         List<String> chatbot = jdbc.sql("SELECT version FROM flyway_schema_history_chatbot WHERE success ORDER BY installed_rank")
                 .query(String.class).list();
-        assertThat(chatbot).containsExactly("0", "1", "2");
+        assertThat(chatbot).containsExactly("0", "1", "2", "3");
 
         long backendRows = jdbc.sql("SELECT count(*) FROM flyway_schema_history WHERE script LIKE '%chatbot%'")
                 .query(Long.class).single();

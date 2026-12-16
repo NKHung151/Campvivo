@@ -704,6 +704,8 @@ bảng đó khớp 1-1 với enum của backend, kiểm bởi `ErrorCodeTest`). 
 | 409 | CHAT_BUSY | Trợ lý đang trả lời tin trước của chính khách này (mỗi khách một lượt — D-53) |
 | 429 | CHAT_RATE_LIMITED | Gửi quá số tin cho phép; `details.retryAfterSeconds` |
 | 503 | AI_UNAVAILABLE | Không gọi được dịch vụ AI (OpenAI lỗi, hết hạn mức, chưa cấu hình key) |
+| 503 | CHATBOT_DISABLED | Admin đã tắt chatbot (D-55): tạo hội thoại / gửi tin bị từ chối |
+| 502 | OPENAI_COST_UNAVAILABLE | Không lấy được chi phí từ OpenAI Costs API (Admin key sai / thiếu quyền, OpenAI lỗi); `details.status` khi OpenAI trả lỗi |
 
 | Method | Path | Quyền | Body → Response |
 |---|---|---|---|
@@ -721,6 +723,10 @@ bảng đó khớp 1-1 với enum của backend, kiểm bởi `ErrorCodeTest`). 
 | DELETE | `/admin/chatbot/documents/{id}` | Admin | → 204 (xoá cả chunk) |
 | GET | `/admin/chatbot/documents/{id}/file` | Admin | → file gốc (`Content-Disposition: attachment`) |
 | POST | `/admin/chatbot/documents/search-test` | Admin | `{question}` → `[RetrievalHit]` (không gọi LLM — để admin kiểm tra truy hồi) |
+| GET | `/chatbot/status` | Public | → `ChatbotStatus` — widget storefront ẩn nút chat khi tắt (D-55) |
+| GET | `/admin/chatbot/settings` | Admin | → `ChatbotSettings` |
+| PUT | `/admin/chatbot/settings` | Admin | `{enabled}` → `ChatbotSettings`. Tắt → `POST /chatbot/conversations` và gửi tin trả 503 `CHATBOT_DISABLED`; xem / xoá hội thoại vẫn được |
+| GET | `/admin/chatbot/costs` | Admin | `?from&to` (`YYYY-MM-DD`, gồm 2 đầu, tối đa 366 ngày) → `OpenAiCostReport` — chi phí thật từ OpenAI Costs API, ngày theo **UTC**, cache `app.chatbot.cost.cache-ttl` |
 
 **Sự kiện SSE** của `POST /chatbot/conversations/{id}/messages` (mỗi sự kiện `event: <tên>` + `data: <JSON>`). Client
 gửi `Accept: text/event-stream, application/json` (để nhận được JSON lỗi trước khi stream bắt đầu) và đọc stream bằng
@@ -756,6 +762,14 @@ interface ChatbotDocumentDetail extends ChatbotDocument {
   chunks: { index: number; page: number | null; content: string }[]; }
 interface RetrievalHit { documentId: number; title: string; page: number | null; content: string;
   score: number; }   // 0..1, cao = giống hơn; chỉ gồm tài liệu đang bật và READY
+interface ChatbotStatus { enabled: boolean; }
+interface ChatbotSettings { enabled: boolean; updatedAt: string; }
+interface OpenAiCostReport {
+  configured: boolean;               // false = chưa đặt OPENAI_ADMIN_KEY; các trường dưới rỗng / 0
+  currency: string | null;           // mã ISO viết thường, thường "usd"
+  total: number;                     // tổng trong khoảng
+  days: { date: string; amount: number }[];   // mọi ngày từ from tới to (ngày không phát sinh = 0)
+}
 ```
 
 ## 5. Ánh xạ sang frontend

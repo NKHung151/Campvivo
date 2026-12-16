@@ -4,8 +4,13 @@ spring:
   profiles:
     active: dev
   config:
-    # Mẫu nhu cầu theo loại chuyến (tư vấn combo — CB-18)
-    import: classpath:chatbot/trip-templates.yml
+    import:
+      # Mẫu nhu cầu theo loại chuyến (tư vấn combo — CB-18)
+      - classpath:chatbot/trip-templates.yml
+      # Nạp biến từ file .env ở gốc repo (chạy từ thư mục chatbot-service/) hoặc .env cạnh nơi chạy — giống backend
+      # (D-55). Biến môi trường thật của hệ điều hành vẫn được ưu tiên hơn giá trị trong file.
+      - optional:file:../.env[.properties]
+      - optional:file:.env[.properties]
   servlet:
     multipart:
       # Giới hạn nghiệp vụ (app.chatbot.knowledge.max-file-size) kiểm ở service để trả lỗi FILE_TOO_LARGE rõ ràng
@@ -20,7 +25,7 @@ spring:
     baseline-version: 0
   ai:
     openai:
-      # Không có key thì app vẫn chạy; gọi AI sẽ lỗi AI_UNAVAILABLE
+      # Đặt OPENAI_API_KEY trong .env ở gốc repo. Không có key thì app vẫn chạy; gọi AI sẽ lỗi AI_UNAVAILABLE
       api-key: ${OPENAI_API_KEY:chua-cau-hinh}
       chat:
         options:
@@ -81,3 +86,11 @@ app:
       # Tìm sản phẩm theo câu tìm: lọc liên quan trước, sắp xếp sau (D-51). Chỉnh ngưỡng theo kết quả eval
       min-relevance: 0.3
       relevance-pool: 40
+    # Chi phí OpenAI thật trên dashboard admin (D-55) — Costs API cần Admin key (sk-admin-..., chủ tổ chức tạo ở
+    # https://platform.openai.com/settings/organization/admin-keys), KHÁC key chat. Trống → dashboard báo chưa cấu hình.
+    cost:
+      admin-key: ${OPENAI_ADMIN_KEY:}
+      # Chỉ tính chi phí của 1 project (proj_...); trống = cả tổ chức
+      project-id: ${OPENAI_PROJECT_ID:}
+      timeout: 20s
+      cache-ttl: 5m

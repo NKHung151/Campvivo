@@ -61,6 +61,8 @@ const BACKEND_MESSAGES: Record<string, string> = {
   DOCUMENT_PROCESSING: "Tài liệu đang được xử lý. Vui lòng đợi xử lý xong.",
   CHAT_BUSY: "Trợ lý đang trả lời tin nhắn trước của bạn. Vui lòng đợi trả lời xong rồi gửi tiếp.",
   AI_UNAVAILABLE: "Trợ lý ảo đang tạm thời gián đoạn. Vui lòng thử lại sau.",
+  // OPENAI_COST_UNAVAILABLE cố ý không có ở đây: server phân biệt key sai / OpenAI lỗi
+  CHATBOT_DISABLED: "Trợ lý ảo đang tạm tắt. Vui lòng quay lại sau.",
 };
 
 /** Mã do frontend tự sinh (services/apiError.ts), không có ở backend. */
