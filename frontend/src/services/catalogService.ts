@@ -249,10 +249,12 @@ export const getMenu = cache(async (): Promise<MenuItem[]> => {
           href: "/combos",
           special: false,
           rightHtml: null,
-          groups: comboGroups(combos).map(({ category, items }) => {
-            const links = items.map((c) => ({ name: c.name, href: comboHref(c.slug) }));
-            return { ...comboCategoryLink(category), links: links.slice(0, 3), more: links.slice(3) };
-          }),
+          // Cùng kiểu với menu danh mục: 3 combo kèm ảnh mỗi nhóm; còn lại xem ở trang combo của nhóm (bấm tên nhóm)
+          groups: comboGroups(combos, tree).map(({ category, items }) => ({
+            ...comboCategoryLink(category),
+            links: items.slice(0, 3).map((c) => ({ name: c.name, href: comboHref(c.slug), img: c.primaryImageUrl ?? undefined })),
+            more: [],
+          })),
         },
       ]
     : [];
@@ -281,15 +283,16 @@ type ComboCategory = ComboSummary["category"];
 
 const comboCategoryLink = (c: ComboCategory): LinkItem => ({ name: c.name, href: `/combos?category=${c.slug}` });
 
-/** Combo nhóm theo danh mục cấp 1, giữ thứ tự xuất hiện. */
-function comboGroups(combos: ComboSummary[]): { category: ComboCategory; items: ComboSummary[] }[] {
+/** Combo nhóm theo danh mục cấp 1, xếp theo thứ tự danh mục trên menu. */
+function comboGroups(combos: ComboSummary[], tree: CategoryNode[]): { category: ComboCategory; items: ComboSummary[] }[] {
   const groups = new Map<number, { category: ComboCategory; items: ComboSummary[] }>();
   for (const c of combos) {
     const g = groups.get(c.category.id) ?? { category: c.category, items: [] };
     g.items.push(c);
     groups.set(c.category.id, g);
   }
-  return Array.from(groups.values());
+  const order = new Map(tree.map((c, i) => [c.id, i]));
+  return Array.from(groups.values()).sort((a, b) => (order.get(a.category.id) ?? tree.length) - (order.get(b.category.id) ?? tree.length));
 }
 
 
@@ -298,8 +301,8 @@ export const getComboListing = cache(
   async (
     categorySlug?: string
   ): Promise<{ title: string; breadcrumbs: LinkItem[]; sideCats: LinkItem[]; products: ProductCard[] } | null> => {
-    const all = await listAllCombos();
-    const groups = comboGroups(all);
+    const [all, tree] = await Promise.all([listAllCombos(), getCategoryTree().catch(() => [] as CategoryNode[])]);
+    const groups = comboGroups(all, tree);
     const current = categorySlug ? groups.find((g) => g.category.slug === categorySlug) : undefined;
     if (categorySlug && !current) return null;
     const breadcrumbs: LinkItem[] = [{ name: "Combo", href: "/combos" }];
