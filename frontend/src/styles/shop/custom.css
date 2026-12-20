@@ -1287,3 +1287,11 @@ a.pdp-benefit-item:hover {
   color: #2f7abb;
   font-weight: 600;
 }
+
+/* Slider: nút .owl-dot ở các khối này đã tự là chấm tròn, ẩn chấm <span> mặc định của Owl để không bị vẽ hai lần */
+.pg-home .owl-style-home .owl-dots .owl-dot span,
+.pg-home .ChuongTrinhGiamGiaTrangChu .owl-dots .owl-dot span,
+.pg-shop .owl-style-brand .owl-dots .owl-dot span,
+.pg-brand .owl-style-brand .owl-dots .owl-dot span {
+  display: none;
+}
