@@ -69,7 +69,6 @@ export interface ListingProps {
   breadcrumbs: LinkItem[];
   intro: string | null;
   sideCats: LinkItem[];
-  subCats: (LinkItem & { img: string })[];
   filters: Filter[];
   guide: string | null;
   products: ProductCard[];
@@ -96,7 +95,7 @@ export interface ListingProps {
 }
 
 export function ListingView(props: ListingProps) {
-  const { title, breadcrumbs, intro, sideCats, subCats, filters, guide, products, bottomHtml } = props;
+  const { title, breadcrumbs, intro, sideCats, filters, guide, products, bottomHtml } = props;
   const [sort, setSort] = useState("");
   const [onSale, setOnSale] = useState(false);
   const [inStockOnly, setInStockOnly] = useState(false);
@@ -108,7 +107,6 @@ export function ListingView(props: ListingProps) {
   const compare = useCompare();
   /** Đường dẫn trang hiện tại — tô đậm mục đang xem trong khối "Danh mục". */
   const pathname = decodeURIComponent(usePathname() ?? "");
-  const subRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
 
   const list = useMemo(() => {
@@ -143,7 +141,6 @@ export function ListingView(props: ListingProps) {
       return { ...s, [group]: cur.includes(opt) ? cur.filter((x) => x !== opt) : [...cur, opt] };
     });
 
-  const scrollSub = (dir: number) => subRef.current?.scrollBy({ left: dir * 400, behavior: "smooth" });
   const sortLabel = SORTS.find((s) => s.key === sort && sort)?.label ?? "Lựa chọn tiêu chí";
 
   const cards = shown.map((p) => (
@@ -360,30 +357,6 @@ export function ListingView(props: ListingProps) {
           )}
         </div>
         <div id="ProductCategoryRight">
-          {subCats.length > 0 && (
-            <nav className="sub-category" aria-label="Danh mục con">
-              <div className="horizon-nav horizon-prev" onClick={() => scrollSub(-1)}>
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" className="cdr-icon_13-5-2">
-                  <path d="M7.415 11l3.295-3.295a1 1 0 00-1.417-1.412l-4.98 4.98a.997.997 0 00-.025 1.429l5.005 5.005a1 1 0 101.414-1.414L7.414 13H19a1 1 0 000-2H7.415z" />
-                </svg>
-              </div>
-              <div className="horizon-nav horizon-next" onClick={() => scrollSub(1)}>
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" className="cdr-icon_13-5-2">
-                  <path d="M16.585 13l-3.295 3.295a1 1 0 001.417 1.412l4.98-4.98a.997.997 0 00.025-1.429l-5.005-5.005a1 1 0 00-1.414 1.414L16.586 11H5a1 1 0 000 2h11.585z" />
-                </svg>
-              </div>
-              <div className="carousel" ref={subRef}>
-                {subCats.map((c) => (
-                  <SmartLink key={c.href} href={c.href} className="sc-item">
-                    <div className="w-img contain">
-                      <img alt={c.name} width={150} src={c.img} />
-                    </div>
-                    <h2 className="sc-name">{c.name}</h2>
-                  </SmartLink>
-                ))}
-              </div>
-            </nav>
-          )}
           <div id={props.gridId ?? "ProductCategory"} ref={gridRef}>
             {cards.length ? (
               <div className="group_items">{cards}</div>

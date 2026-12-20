@@ -25,7 +25,6 @@ export default async function CategoryPage({ params }: Props) {
         breadcrumbs={c.breadcrumbs}
         intro={c.intro}
         sideCats={c.sideCats}
-        subCats={c.subCats}
         filters={c.filters}
         guide={c.guide}
         products={page.products}

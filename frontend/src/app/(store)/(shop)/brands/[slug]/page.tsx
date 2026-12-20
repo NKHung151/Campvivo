@@ -30,7 +30,6 @@ export default async function BrandPage(props: Props) {
         intro={b.intro}
         sideCats={b.sideCats}
         sideTitle="Danh mục"
-        subCats={b.subCats}
         filters={b.filters}
         guide={b.guide}
         products={page.products}

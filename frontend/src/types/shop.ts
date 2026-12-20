@@ -77,7 +77,6 @@ export interface Listing {
   intro: string | null;
   breadcrumbs: LinkItem[];
   sideCats: LinkItem[];
-  subCats: (LinkItem & { img: string })[];
   filters: Filter[];
   guide: string | null;
   products: string[];

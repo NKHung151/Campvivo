@@ -16,7 +16,6 @@ export default async function PromotionsPage() {
         intro={null}
         sideTitle="Chương trình đang diễn ra"
         sideCats={page.sideCats}
-        subCats={[]}
         filters={page.filters}
         guide={null}
         products={page.products}

@@ -21,7 +21,6 @@ export default async function CombosPage({ searchParams }: Props) {
         breadcrumbs={page.breadcrumbs}
         intro="Bộ sản phẩm ghép sẵn cho từng chuyến đi — rẻ hơn mua lẻ từng món."
         sideCats={page.sideCats}
-        subCats={[]}
         filters={[]}
         guide={null}
         products={page.products}
