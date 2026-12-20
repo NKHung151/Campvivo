@@ -41,3 +41,8 @@ service, còn lại → web (`infra/vps/Caddyfile`). Database, backend, AI servi
 - Chưa có tên miền: dùng `<tên>.<IP-thay-chấm-bằng-gạch>.sslip.io`. Đổi tên miền: sửa `SITE_DOMAIN` rồi build lại `web`.
 - IPN VNPay: `https://<SITE_DOMAIN>/be/api/vnpay/ipn`.
 - Đổi mật khẩu mọi tài khoản mẫu trước khi mở cho người ngoài.
+
+### Sao lưu DB trên VPS
+
+`infra/vps/backup.sh` chạy 3 giờ 30 sáng mỗi ngày qua `/etc/cron.d/campvivo-backup`, giữ 7 bản gần nhất
+trong `/opt/campvivo/backup`. Các bản này nằm cùng máy với DB, nên thỉnh thoảng cần tải một bản về nơi khác.

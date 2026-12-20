@@ -11,7 +11,10 @@
 
 	# Tài liệu API và thông tin nội bộ không mở ra ngoài
 	@internal path /be/swagger-ui* /be/v3/api-docs* /be/actuator* /ai/swagger-ui* /ai/v3/api-docs* /ai/actuator*
-	respond @internal 404
+	# Phải nằm trong handle: Caddy xếp handle chạy trước respond, để respond trần sẽ không chặn được
+	handle @internal {
+		respond 404
+	}
 
 	handle_path /be/* {
 		reverse_proxy backend:8080
