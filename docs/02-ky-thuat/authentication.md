@@ -28,12 +28,14 @@ System: tác nhân ảo (job @Scheduled, IPN VNPay, event listener) — không c
 | Xem thông báo của mình | | ✔ | ✔ | ✔ |
 | Xem/lọc đơn toàn hệ thống, cập nhật trạng thái đơn | | | ✔ | ✔ |
 | Xử lý yêu cầu trả hàng | | | ✔ | ✔ |
+| Quản trị đánh giá: ẩn / hiện lại / đánh dấu an toàn (D-31) | | | ✔ | ✔ |
+| Xoá đánh giá (D-31) | | | | ✔ |
 | Xem/điều chỉnh tồn kho, xem nhật ký kho | | | ✔ | ✔ |
 | Trả lời chat hỗ trợ | | | ✔ | ✔ |
 | Quản lý user, danh mục, sản phẩm, combo, voucher, chiến dịch, bài viết | | | | ✔ |
 | Dashboard / doanh số | | | | ✔ |
 
-Frontend: Employee vào `/admin` chỉ thấy menu Đơn hàng, Trả hàng, Tồn kho, Hỗ trợ.
+Frontend: Employee vào `/admin` chỉ thấy menu Đơn hàng, Trả hàng, Tồn kho, Đánh giá, Hỗ trợ.
 
 ## 3. Cơ chế JWT
 
@@ -47,8 +49,11 @@ Frontend: Employee vào `/admin` chỉ thấy menu Đơn hàng, Trả hàng, T�
      `tv ≠ users.token_version` → 401.
   4. Đặt `Authentication` với authority `ROLE_<role>` lấy **từ DB** (không tin role trong token).
 - `token_version` tăng khi: đăng xuất, đổi mật khẩu, đặt lại mật khẩu, Admin khoá tài khoản hoặc đổi role.
-- Frontend lưu token trong `localStorage` (đơn giản cho đồ án); gắn qua `apiClient`; nhận 401 → xoá
-  token, chuyển về đăng nhập.
+- Frontend lưu token trong `localStorage` (đơn giản cho đồ án); gắn qua `apiClient`; nhận 401 `UNAUTHORIZED` → xoá
+  token, chuyển về đăng nhập. 401 `INVALID_CREDENTIALS` (đăng nhập sai) KHÔNG phải hết phiên.
+- Vì backend từ chối token sai/hết hạn **cả ở endpoint công khai**, request tới endpoint xác thực công khai
+  (`login`, `register`, `verify-email`, `resend-code`, `forgot-password`, `reset-password`) phải KHÔNG gắn
+  token (`skipAuth: true` trong `apiClient`), nếu không một token cũ còn trong `localStorage` sẽ chặn đăng nhập.
 - Mật khẩu băm BCrypt (strength 10). Email chuẩn hoá chữ thường trước khi lưu/tra cứu.
 
 ## 4. Luồng OTP (BR-11)

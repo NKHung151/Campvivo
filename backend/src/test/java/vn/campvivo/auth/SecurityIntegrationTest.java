@@ -133,31 +133,32 @@ class SecurityIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
-    // --- Được phép đi qua security (không có controller nên là 404, nhưng KHÔNG phải 401/403) ---
+    // --- Được phép đi qua security (đường dẫn thăm dò không có controller nên là 404, nhưng KHÔNG phải 401/403) ---
 
     @Test
     void employeeAndAdminPassAdminPathRule() throws Exception {
         for (Role role : new Role[] {Role.EMPLOYEE, Role.ADMIN}) {
             User staff = saveUser(role.name().toLowerCase() + "@campvivo.vn", role);
-            mvc.perform(get("/api/admin/orders").header(HttpHeaders.AUTHORIZATION, bearer(staff)))
+            // Cố ý dùng đường dẫn không bao giờ có controller: /api/admin/orders đã có controller thật (N1) nên trả 200.
+            mvc.perform(get("/api/admin/path-rule-probe").header(HttpHeaders.AUTHORIZATION, bearer(staff)))
                     .andExpect(status().isNotFound());
         }
     }
 
     @Test
     void publicCatalogNeedsNoToken() throws Exception {
-        // /api/categories chưa có controller (N2-01) và bảng catalog chưa tồn tại: chỉ kiểm tra luật security
+        // Danh mục công khai (N2-01): không cần token
         mvc.perform(get("/api/categories"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isOk());
     }
 
     @Test
     void anyRoleCanReachUserScopedEndpointsPastSecurity() throws Exception {
         User employee = saveUser("e2@campvivo.vn", Role.EMPLOYEE);
 
-        // /api/users/me chưa có controller (N3-05): qua được security nên là 404, không phải 401/403
-        mvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, bearer(employee)))
-                .andExpect(status().isNotFound());
+        // /api/notifications (N4-03) dành cho mọi role đã đăng nhập: nhân viên qua được security → 200, không phải 401/403
+        mvc.perform(get("/api/notifications").header(HttpHeaders.AUTHORIZATION, bearer(employee)))
+                .andExpect(status().isOk());
     }
 
     // --- CORS ---

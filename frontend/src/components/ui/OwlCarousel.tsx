@@ -15,6 +15,7 @@ interface Props {
   nav?: boolean;
   dots?: boolean;
   loop?: boolean;
+  /** Tự chuyển sang trang kế sau mỗi N ms; dừng khi chuột đang di chuyển trên dải / focus, khi ngoài màn hình và khi người dùng tắt hiệu ứng động. */
   autoplay?: number;
   autoWidth?: boolean;
   navText?: [React.ReactNode, React.ReactNode];
@@ -44,6 +45,8 @@ export function OwlCarousel({
   const [index, setIndex] = useState(0);
   const [offsets, setOffsets] = useState<number[]>([]);
   const [hover, setHover] = useState(false);
+  const idleTimer = useRef<ReturnType<typeof setTimeout>>();
+  const [inView, setInView] = useState(false);
   const drag = useRef<{ x: number; dx: number } | null>(null);
   const [dragDx, setDragDx] = useState(0);
 
@@ -94,15 +97,39 @@ export function OwlCarousel({
   );
 
   useEffect(() => {
-    if (!autoplay || hover || slides.length <= perView) return;
-    const t = setInterval(() => setIndex((i) => (i >= maxIndex ? 0 : i + 1)), autoplay);
-    return () => clearInterval(t);
-  }, [autoplay, hover, maxIndex, perView, slides.length]);
+    const el = outerRef.current;
+    if (!autoplay || !el) return;
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: 0.5 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [autoplay]);
+
+  // `index` trong deps: khách vừa bấm chấm / kéo thì đếm lại từ đầu, không bị nhảy tiếp ngay
+  useEffect(() => {
+    if (!autoplay || hover || !inView || slides.length <= perView) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setTimeout(() => setIndex((i) => (i >= maxIndex ? 0 : Math.min(maxIndex, i + perView))), autoplay);
+    return () => clearTimeout(t);
+  }, [autoplay, hover, inView, index, maxIndex, perView, slides.length]);
 
   const clamped = Math.min(index, maxIndex);
   const translate = autoWidth ? offsets[clamped] ?? 0 : clamped * (itemW + margin);
   const stageW = autoWidth ? undefined : slides.length * (itemW + margin);
-  const activePage = autoWidth ? clamped : Math.min(pages - 1, Math.round(clamped / perView));
+  // Trang cuối thường thiếu hàng nên dải dừng sớm hơn (12 món, 5 món/trang: dừng ở món thứ 8) — chạm cuối là trang cuối.
+  const activePage = autoWidth ? clamped : clamped >= maxIndex ? pages - 1 : Math.min(pages - 2, Math.round(clamped / perView));
+
+  // Chỉ coi là đang xem khi chuột còn di chuyển: trang chủ toàn dải nên con trỏ để yên luôn nằm trên một dải nào đó
+  const onMouseMove = () => {
+    if (!autoplay) return;
+    setHover(true);
+    clearTimeout(idleTimer.current);
+    idleTimer.current = setTimeout(() => setHover(false), 1500);
+  };
+  const onLeave = () => {
+    clearTimeout(idleTimer.current);
+    setHover(false);
+  };
+  useEffect(() => () => clearTimeout(idleTimer.current), []);
 
   const onPointerDown = (e: React.PointerEvent) => {
     drag.current = { x: e.clientX, dx: 0 };
@@ -124,8 +151,10 @@ export function OwlCarousel({
   return (
     <div
       className={`${className} owl-carousel owl-theme owl-loaded owl-drag`}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      onMouseMove={onMouseMove}
+      onMouseLeave={onLeave}
+      onFocus={(e) => e.target.matches(":focus-visible") && setHover(true)}
+      onBlur={() => setHover(false)}
     >
       <div
         className="owl-stage-outer"

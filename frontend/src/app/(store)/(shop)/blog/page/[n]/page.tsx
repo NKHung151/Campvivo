@@ -1,19 +1,13 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { Shell } from "@/components/features/layout/Shell";
-import { ArticleList } from "@/components/features/blog/News";
-import { getArticleFilters, getArticleIndex } from "@/services/catalogService";
+import { ArticleListPage, listMetadata, parsePage } from "@/components/features/blog/articlePages";
 
 type Props = { params: { n: string } };
 
-export const metadata: Metadata = { title: "Kinh nghiệm outdoor | Campvivo" };
+export function generateMetadata({ params }: Props): Metadata {
+  return listMetadata("BLOG", Number(params.n) || 1);
+}
 
-export default function BlogPagedPage({ params }: Props) {
-  const page = Number(params.n);
-  if (!Number.isInteger(page) || page < 1) notFound();
-  return (
-    <Shell page="news">
-      <ArticleList title="Kinh nghiệm outdoor" articles={getArticleIndex()} page={page} filters={getArticleFilters()} basePath="/blog" />
-    </Shell>
-  );
+/** /blog/page/[n] — trang n của danh sách bài Mẹo & kinh nghiệm (FR-21a). */
+export default function Page({ params }: Props) {
+  return <ArticleListPage category="BLOG" page={parsePage(params.n)} />;
 }

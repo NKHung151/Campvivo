@@ -4,6 +4,7 @@ import { useState } from "react";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { ChatIcon, PhoneIcon } from "@/components/ui/icons";
 import { useShop } from "@/components/features/shop/ShopProvider";
+import { MESSENGER_URL, ZALO_URL } from "@/lib/contact";
 import { DEAD } from "@/lib/dead-link";
 
 const MENUS = [
@@ -14,8 +15,8 @@ const MENUS = [
       { name: "Điều khoản và điều kiện", href: "/pages/dieu-khoan-va-quy-dinh-chung" },
       { name: "Bảo mật thông tin", href: "/pages/bao-mat-thong-tin" },
       { name: "Hệ thống cửa hàng", href: "/pages/he-thong-cua-hang" },
-      { name: "Outdoor Journal", href: "/journal" },
-      { name: "CSKH 1900 0000 (demo)", href: DEAD },
+      { name: "Hành trình", href: "/journal" },
+      { name: "CSKH 1900 0000", href: DEAD },
     ],
   },
   {
@@ -26,8 +27,10 @@ const MENUS = [
       { name: "Chính sách đổi trả hàng", href: "/pages/chinh-sach-doi-tra-hang-tai-campvivo-vn" },
       { name: "Giao và nhận hàng", href: "/pages/giao-va-nhan-hang-campvivo-vn" },
       { name: "Chính sách thanh toán", href: "/pages/chinh-sach-thanh-toan" },
-      { name: "Kinh nghiệm outdoor ", href: "/guides" },
+      { name: "Hướng dẫn chọn đồ", href: "/guides" },
+      { name: "Mẹo & kinh nghiệm", href: "/blog" },
       { name: "Câu hỏi thường gặp", href: "/pages/cac-cau-hoi-thuong-gap-tai-campvivo-vn" },
+      { name: "Tất cả chính sách »", href: "/pages" },
     ],
   },
   {
@@ -40,15 +43,6 @@ const MENUS = [
       { name: "Thông tin tuyển dụng", href: "/pages/co-hoi-viec-lam-tai-campvivo-vn" },
     ],
   },
-];
-
-const SOCIAL = [
-  { title: "Facebook", href: DEAD, icon: "icon-facebook.svg" },
-  { title: "TikTok", href: DEAD, icon: "icon-tiktok.svg" },
-  { title: "LinkedIn", href: DEAD, icon: "icon-linkedin.svg" },
-  { title: "X Social Networks", href: DEAD, icon: "icon-twitter.svg" },
-  { title: "Youtube channel", href: DEAD, icon: "icon-youtube.svg" },
-  { title: "Instagram", href: DEAD, icon: "icon-instagram.svg" },
 ];
 
 export function Footer() {
@@ -77,7 +71,7 @@ export function Footer() {
                 id="CommonNewsLetterSignUp"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  notify("Đăng ký nhận bản tin thành công (bản demo – không gửi email).");
+                  notify("Đăng ký nhận bản tin thành công.");
                   setEmail("");
                 }}
               >
@@ -114,16 +108,20 @@ export function Footer() {
             <label>
               <ChatIcon /> Live chat
             </label>
-            <p>
-              <a rel="nofollow noreferrer" href={DEAD} data-dead="">
-                Zalo Campvivo
-              </a>
-            </p>
-            <p>
-              <a rel="nofollow noreferrer" href={DEAD} data-dead="">
-                Messenger
-              </a>
-            </p>
+            {ZALO_URL && (
+              <p>
+                <a href={ZALO_URL} target="_blank" rel="noopener noreferrer">
+                  Zalo Campvivo
+                </a>
+              </p>
+            )}
+            {MESSENGER_URL && (
+              <p>
+                <a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer">
+                  Messenger
+                </a>
+              </p>
+            )}
           </div>
           <div className="column">
             <label>
@@ -132,27 +130,17 @@ export function Footer() {
             </label>
             <p>
               <a title="Gọi Campvivo" rel="nofollow" href={DEAD} data-dead="">
-                1900 0000 (demo)
+                1900 0000
               </a>
             </p>
             <p>9.30AM - 9.30PM</p>
           </div>
         </div>
         <div className="block3">
-          <div className="social">
-            {SOCIAL.map((s) => (
-              <a key={s.title} title={s.title} href={DEAD} data-dead="" rel="nofollow noreferrer">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/assets/css/icon/${s.icon}`} width={28} height={28} loading="lazy" alt={s.title} />
-              </a>
-            ))}
-          </div>
           <p className="copyright">
             Copyright © 2026 CAMPVIVO. All rights reserved.
           </p>
-          {/* TODO: thông tin pháp lý thật của Campvivo (tên công ty, địa chỉ, ĐKKD) khi có. */}
-          <p className="company">Campvivo — Đồ án tốt nghiệp (website demo)</p>
-          <p className="desc">Thông tin doanh nghiệp, địa chỉ và số ĐKKD sẽ cập nhật khi có.</p>
+          <p className="company">Campvivo — Đồ án tốt nghiệp</p>
         </div>
       </div>
     </footer>

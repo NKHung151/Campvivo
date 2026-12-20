@@ -9,10 +9,18 @@ import "@/styles/shop/guides.css";
 import "@/styles/shop/search.css";
 import "@/styles/shop/journal.css";
 import "@/styles/shop/custom.css";
+import "@/styles/shop/review.css";
+import "@/styles/shop/ui.css";
+import "@/styles/shop/auth.css";
+import "@/styles/shop/chatbot.css";
+import "@/styles/notification.css";
+import { AuthProvider } from "@/components/features/auth/AuthProvider";
+import { ChatLauncher } from "@/components/features/chatbot/ChatLauncher";
 
 /**
  * Root layout của storefront (route group `(store)`: cửa hàng, tài khoản, đăng nhập). CSS storefront nạp
  * ở đây để mọi trang — kể cả trang 404 — đều có; khu vực admin dùng root layout riêng `(admin)`.
+ * AuthProvider (phiên đăng nhập thật) bọc toàn bộ; token dùng chung với root layout admin qua localStorage.
  */
 export const metadata: Metadata = {
   title: "Campvivo – Trang thiết bị dã ngoại",
@@ -27,7 +35,13 @@ export const viewport: Viewport = {
 export default function StoreRootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="vi">
-      <body>{children}</body>
+      <body>
+        <AuthProvider>
+          {children}
+          {/* Chatbot AI (FR-28): chỉ CUSTOMER chat được, khách vãng lai được mời đăng nhập */}
+          <ChatLauncher />
+        </AuthProvider>
+      </body>
     </html>
   );
 }

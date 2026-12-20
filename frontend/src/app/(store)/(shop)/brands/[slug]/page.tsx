@@ -1,40 +1,41 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/features/layout/Shell";
-import { BrandHeader } from "@/components/features/catalog/BrandHeader";
 import { ListingView } from "@/components/features/catalog/ListingView";
-import { cardsFor, getBrands, routeSlug } from "@/services/catalogService";
+import { getBrandPage, routeSlug } from "@/services/catalogService";
 
-type Props = { params: { slug: string } };
+type Props = { params: { slug: string }; searchParams: { category?: string } };
 
-const brandOf = (raw: string) => getBrands()[routeSlug(raw)] ?? null;
+const pageOf = (p: Props) => getBrandPage(routeSlug(p.params.slug), p.searchParams.category);
 
-export function generateMetadata({ params }: Props): Metadata {
-  const b = brandOf(params.slug);
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const b = (await pageOf(props))?.brand;
   return b ? { title: `${b.name} | Campvivo` } : {};
 }
 
-export default function BrandPage({ params }: Props) {
-  const b = brandOf(params.slug);
-  if (!b) notFound();
+/**
+ * /brands/[slug] — sản phẩm của một hãng (tên hãng trong products.brand — D-16); `?category=<slug danh mục cấp 2>` lọc theo
+ * danh mục. Hãng không có trong DB → 404.
+ */
+export default async function BrandPage(props: Props) {
+  const page = await pageOf(props);
+  if (!page) notFound();
+  const b = page.brand;
   return (
     <Shell page="brand">
-      {b.header && <BrandHeader img={b.header.img} video={b.header.video} cls={b.header.cls} />}
       <ListingView
         title={b.name}
         breadcrumbs={b.breadcrumbs}
         showTitleGroup={false}
         intro={b.intro}
-        tabs={b.tabs}
         sideCats={b.sideCats}
-        subCats={b.subCats}
-        filters={b.filters}
+        sideTitle="Danh mục"
         guide={b.guide}
-        products={cardsFor(b.products)}
+        products={page.products}
         bottomHtml={b.bottomHtml}
-        commentsKey={`brand:${b.slug}`}
         enableCompare={false}
         gridId="BrandCategory"
+        titleInBreadcrumb
       />
     </Shell>
   );

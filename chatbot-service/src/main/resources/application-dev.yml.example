@@ -1,0 +1,13 @@
+# Copy thành application-dev.yml (KHÔNG commit file đã điền secret thật)
+# OpenAI key KHÔNG đặt ở đây: điền OPENAI_API_KEY (và OPENAI_ADMIN_KEY nếu muốn xem chi phí) trong file .env ở gốc
+# repo — chatbot-service tự nạp file đó (D-55).
+spring:
+  datasource:
+    # Cùng DB với backend (D-49). Backend phải chạy migration trước (chatbot_* có FK tới users, product_combos).
+    url: jdbc:postgresql://localhost:5432/campvivo
+    username: campvivo
+    password: changeme
+app:
+  jwt:
+    # PHẢI giống app.jwt.secret của backend (application-dev.yml của backend)
+    secret: dev_only_secret_change_me_at_least_32_chars

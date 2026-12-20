@@ -1,22 +1,13 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { Shell } from "@/components/features/layout/Shell";
-import { ArticleDetail } from "@/components/features/blog/News";
-import { getArticle, routeSlug } from "@/services/catalogService";
+import { ArticleDetailPage, detailMetadata } from "@/components/features/blog/articlePages";
 
 type Props = { params: { slug: string } };
 
-export function generateMetadata({ params }: Props): Metadata {
-  const a = getArticle(routeSlug(params.slug));
-  return a ? { title: a.title } : {};
+export function generateMetadata({ params }: Props): Promise<Metadata> {
+  return detailMetadata("BLOG", params.slug);
 }
 
-export default function ArticlePage({ params }: Props) {
-  const a = getArticle(routeSlug(params.slug));
-  if (!a) notFound();
-  return (
-    <Shell page="news">
-      <ArticleDetail a={a} />
-    </Shell>
-  );
+/** /blog/[slug] — chi tiết bài Mẹo & kinh nghiệm đã xuất bản (FR-21a); không có / chưa đăng → 404. */
+export default function Page({ params }: Props) {
+  return <ArticleDetailPage category="BLOG" slug={params.slug} />;
 }

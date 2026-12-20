@@ -35,6 +35,7 @@ public enum ErrorCode {
     CIRCULAR_CATEGORY_DEPENDENCY(HttpStatus.BAD_REQUEST, "Không thể chọn danh mục này làm danh mục cha vì sẽ tạo vòng lặp."),
     CATEGORY_NOT_EMPTY(HttpStatus.CONFLICT, "Không thể xoá danh mục còn danh mục con hoặc sản phẩm."),
     INVALID_STOCK_ADJUSTMENT(HttpStatus.BAD_REQUEST, "Số lượng điều chỉnh không hợp lệ."),
+    IMAGE_UPLOAD_FAILED(HttpStatus.BAD_GATEWAY, "Không tải được ảnh lên. Vui lòng thử lại sau."),
 
     // --- cart / order / payment ---
     PRODUCT_INACTIVE(HttpStatus.BAD_REQUEST, "Sản phẩm này đã ngừng kinh doanh."),
@@ -47,16 +48,19 @@ public enum ErrorCode {
     VOUCHER_EXHAUSTED(HttpStatus.CONFLICT, "Mã giảm giá đã hết lượt sử dụng."),
     VOUCHER_ALREADY_USED(HttpStatus.CONFLICT, "Bạn đã sử dụng mã giảm giá này."),
     VOUCHER_IN_USE(HttpStatus.CONFLICT, "Không thể xoá mã giảm giá đã có đơn hàng sử dụng. Hãy tắt mã thay vì xoá."),
+    VOUCHER_CODE_ALREADY_EXISTS(HttpStatus.CONFLICT, "Mã giảm giá này đã tồn tại. Vui lòng chọn mã khác."),
     ORDER_NOT_CANCELLABLE(HttpStatus.CONFLICT, "Chỉ có thể huỷ đơn hàng khi đơn đang chờ xử lý."),
     INVALID_STATUS_TRANSITION(HttpStatus.CONFLICT, "Không thể chuyển sang trạng thái này từ trạng thái hiện tại."),
     PAYMENT_GATEWAY_ERROR(HttpStatus.BAD_GATEWAY, "Không tạo được liên kết thanh toán. Vui lòng thử lại sau."),
+    SHIPPING_GATEWAY_ERROR(HttpStatus.BAD_GATEWAY, "Không kết nối được đơn vị vận chuyển hoặc địa chỉ chưa được hỗ trợ. Vui lòng thử lại hoặc chọn địa chỉ khác."),
 
     // --- return / review ---
     RETURN_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "Chỉ có thể yêu cầu trả hàng với đơn đã hoàn tất."),
     RETURN_WINDOW_EXPIRED(HttpStatus.BAD_REQUEST, "Đã quá thời hạn cho phép trả hàng."),
     RETURN_ALREADY_EXISTS(HttpStatus.CONFLICT, "Đơn hàng này đã có yêu cầu trả hàng."),
     NOT_PURCHASED(HttpStatus.FORBIDDEN, "Bạn chỉ có thể đánh giá sản phẩm đã mua."),
-    REVIEW_ALREADY_EXISTS(HttpStatus.CONFLICT, "Bạn đã đánh giá sản phẩm này rồi.");
+    REVIEW_ALREADY_EXISTS(HttpStatus.CONFLICT, "Bạn đã đánh giá sản phẩm này rồi."),
+    REVIEW_HIDDEN(HttpStatus.CONFLICT, "Đánh giá đã bị ẩn, bạn chỉ có thể xoá.");
 
     private final HttpStatus status;
     private final String message;

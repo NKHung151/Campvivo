@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Shell } from "@/components/features/layout/Shell";
 import { SearchView } from "@/components/features/catalog/SearchView";
-import { searchArticles, searchProducts } from "@/services/catalogService";
+import { comboCard, toCard } from "@/services/catalogService";
+import { searchAll, searchArticleResults } from "@/services/searchApi";
 
 type Props = { searchParams: { q?: string } };
 
@@ -9,11 +10,26 @@ export function generateMetadata({ searchParams }: Props): Metadata {
   return { title: searchParams.q ? `Tìm kiếm: ${searchParams.q} | Campvivo` : "Tìm kiếm | Campvivo" };
 }
 
-export default function SearchPage({ searchParams }: Props) {
+/**
+ * /search?q= — sản phẩm, combo và bài viết (đã xuất bản) lấy từ `GET /search` (FR-07, N2-11, FR-21a). Từ khoá không hợp lệ (< 2 ký tự, chỉ có ký hiệu) → `searchAll` trả null và trang hiện gợi ý.
+ */
+export default async function SearchPage({ searchParams }: Props) {
   const q = (searchParams.q ?? "").trim();
+  const [result, articles] = q ? await Promise.all([searchAll(q), searchArticleResults(q)]) : [null, []];
+  const invalid = q !== "" && result === null;
   return (
     <Shell page="search" query={q}>
-      <SearchView query={q} products={q ? searchProducts(q) : []} articles={q ? searchArticles(q) : []} />
+      {/* key: đổi từ khoá thì dựng lại trạng thái (danh sách đã tải thêm, tab đang chọn) */}
+      <SearchView
+        key={q}
+        query={q}
+        products={result ? result.data.products.map(toCard) : []}
+        combos={result ? result.data.combos.map(comboCard) : []}
+        totals={result ? result.totals : { products: 0, combos: 0, articles: 0 }}
+        articles={invalid ? [] : articles}
+        invalid={invalid}
+        suggestion={result?.suggestion ?? null}
+      />
     </Shell>
   );
 }

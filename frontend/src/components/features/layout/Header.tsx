@@ -1,19 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { MenuItem } from "@/types/shop";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { useShop } from "@/components/features/shop/ShopProvider";
-import { CartIcon, PinIcon, SearchIcon, UserIcon } from "@/components/ui/icons";
+import { useAuth } from "@/components/features/auth/AuthProvider";
+import { landingFor } from "@/lib/auth/redirect";
+import { CartIcon, ChatIcon, UserIcon } from "@/components/ui/icons";
+import { SearchBox } from "@/components/features/layout/SearchBox";
+import { NotificationBell } from "@/components/features/notification/NotificationBell";
+
+/** Số cột menu theo số nhóm để hàng cuối không trống nhiều: 1–3 → bấy nhiêu cột; 5, 9, 10 → 5 cột; 6 → 3 cột; còn lại 4. */
+function menuColumns(groups: number): number {
+  if (groups <= 3) return groups;
+  if (groups === 6) return 3;
+  return [5, 9, 10].includes(groups) ? 5 : 4;
+}
 
 export function Header({ menu, initialQuery = "" }: { menu: MenuItem[]; initialQuery?: string }) {
-  const { cart, user, ready, openLogin } = useShop();
-  const router = useRouter();
-  const [q, setQ] = useState(initialQuery);
+  const { cartCount, user, ready, openLogin } = useShop();
+  const auth = useAuth();
+  // Nhân viên / quản trị viên không dùng khu vực tài khoản khách hàng: liên kết dẫn tới trang quản trị.
+  const isStaff = auth.user?.role === "ADMIN" || auth.user?.role === "EMPLOYEE";
   const [popOpen, setPopOpen] = useState(false);
-  const count = cart.reduce((n, c) => n + c.qty, 0);
+  const count = cartCount;
 
   // campvivo.vn opens the "ĐĂNG NHẬP để có trải nghiệm tốt nhất" popover on each visit until dismissed.
   useEffect(() => {
@@ -34,13 +45,6 @@ export function Header({ menu, initialQuery = "" }: { menu: MenuItem[]; initialQ
     }
   };
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const key = q.trim();
-    if (!key) return;
-    router.push(`/search?q=${encodeURIComponent(key)}`);
-  };
-
   return (
     <header>
       <section className="masthead">
@@ -48,29 +52,22 @@ export function Header({ menu, initialQuery = "" }: { menu: MenuItem[]; initialQ
           <Link className="logo" href="/">
             <span className="cv-logo">Campvivo</span>
           </Link>
-          <form id="searchBox" className="searchBox" onSubmit={submit}>
-            <input
-              type="text"
-              id="s"
-              name="key"
-              placeholder="Bạn chuẩn bị đi đâu?"
-              autoComplete="off"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <button type="submit" title="search">
-              <SearchIcon />
-            </button>
-          </form>
+          <SearchBox initialQuery={initialQuery} />
           <div className="actions">
-            <Link className="action" href="/pages/he-thong-cua-hang">
-              <PinIcon /> Campvivo Stores
+            {/* Lối vào nhanh mọi chính sách (đổi trả, giao hàng, thanh toán…) — trang tổng hợp /pages (D-50) */}
+            <Link className="action" href="/pages">
+              <ChatIcon /> Hỗ trợ &amp; chính sách
             </Link>
             <div className="box-member-header">
               <div className="cv-signin-wrap">
-                {user ? (
+                {user && isStaff ? (
+                  // <a>: /admin thuộc root layout khác → tải lại trang để nạp đúng CSS
+                  <a className="action" href={landingFor(auth.user!.role)}>
+                    <UserIcon /> <span className="cv-user-name" title={user.name}>{user.name}</span>
+                  </a>
+                ) : user ? (
                   <Link className="action" href="/account">
-                    <UserIcon /> {user.name}
+                    <UserIcon /> <span className="cv-user-name" title={user.name}>{user.name}</span>
                   </Link>
                 ) : (
                   <a
@@ -95,7 +92,6 @@ export function Header({ menu, initialQuery = "" }: { menu: MenuItem[]; initialQ
                   <ul className="cv-pop-list">
                     <li>Thanh toán nhanh hơn</li>
                     <li>Theo dõi đơn hàng dễ dàng</li>
-                    <li>Giảm 5% từ đơn thứ 2</li>
                   </ul>
                   {(["Tạo tài khoản", "Đăng nhập"] as const).map((t, i) => (
                     <a
@@ -114,6 +110,8 @@ export function Header({ menu, initialQuery = "" }: { menu: MenuItem[]; initialQ
                 </div>
               </div>
             </div>
+            {/* Chỉ hiện với khách đã đăng nhập (StoreNotifications bật Provider) */}
+            <NotificationBell allHref="/account/notifications" className="action" />
             <Link className="action" href="/cart">
               <CartIcon /> Giỏ hàng (<span className="CountItemsInCart">{count}</span>)
             </Link>
@@ -129,26 +127,42 @@ export function Header({ menu, initialQuery = "" }: { menu: MenuItem[]; initialQ
               </SmartLink>
               {m.groups.length > 0 && (
                 <div className="submenumain">
-                  <div className="leftmenu">
+                  <div
+                    className={
+                      // Menu danh mục (D-38): không banner phải, sản phẩm bán chạy kèm ảnh → lưới chiếm hết chiều ngang, số cột theo số nhóm
+                      m.groups.some((g) => g.links.some((l) => l.img))
+                        ? `leftmenu leftmenu-grid${m.rightHtml ? "" : " leftmenu-full"}${m.groups.length <= 2 ? " leftmenu-wide" : ""}`
+                        : `leftmenu${m.rightHtml ? "" : " leftmenu-full"}`
+                    }
+                    style={{ "--menu-cols": menuColumns(m.groups.length) } as React.CSSProperties}
+                  >
                     {m.groups.map((g) => (
                       <div className="cate" key={g.href + g.name}>
-                        <div className="catePic">
-                          {g.img && (
-                            // eslint-disable-next-line @next/next/no-img-element
+                        {g.img && (
+                          <div className="catePic">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img loading="lazy" alt={g.name} width={70} src={g.img} />
-                          )}
-                        </div>
+                          </div>
+                        )}
                         <div className="cateName">
                           <SmartLink className="subcate" title={g.name} href={g.href}>
                             {g.name}
                           </SmartLink>
                           {(g.links.length > 0 || g.more.length > 0) && (
                             <div className="head">
-                              {g.links.map((l) => (
-                                <SmartLink key={l.href + l.name} className="subcate2" title={l.name} href={l.href}>
-                                  {l.name}
-                                </SmartLink>
-                              ))}
+                              {g.links.map((l) =>
+                                l.img ? (
+                                  <SmartLink key={l.href + l.name} className="subcate2 withPic" title={l.name} href={l.href}>
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img loading="lazy" alt="" width={44} height={44} src={l.img} />
+                                    <span>{l.name}</span>
+                                  </SmartLink>
+                                ) : (
+                                  <SmartLink key={l.href + l.name} className="subcate2" title={l.name} href={l.href}>
+                                    {l.name}
+                                  </SmartLink>
+                                ),
+                              )}
                               {g.more.length > 0 && (
                                 <div className="more">
                                   <span className="subcate2 moreBt">More...</span>

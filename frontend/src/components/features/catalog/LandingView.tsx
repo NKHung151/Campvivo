@@ -6,7 +6,6 @@ import type { LinkItem, ProductCard } from "@/types/shop";
 import { productHref, vnd } from "@/lib/format";
 import { OwlCarousel } from "@/components/ui/OwlCarousel";
 import { SmartLink } from "@/components/ui/SmartLink";
-import { CategoryComments } from "@/components/features/catalog/CategoryComments";
 
 /** `.owl-style-brand` product strip used on landing pages and below the PDP. */
 export function BrandStrip({ title, href, items, id }: { title: string; href?: string | null; items: ProductCard[]; id?: string }) {
@@ -40,7 +39,7 @@ export function BrandStrip({ title, href, items, id }: { title: string; href?: s
             </div>{" "}
             <div className="brand">{p.brand}</div> <h3 className="title">{p.name}</h3>{" "}
             <div className="core">
-              <div className="stars" style={{ width: `${p.rating ?? 100}%` }} />
+              <div className="stars" style={{ width: `${p.rating ?? 0}%` }} />
             </div>
             <div className="price">
               {vnd(p.price)} {p.oldPrice ? <span>{vnd(p.oldPrice)}</span> : null}
@@ -55,12 +54,10 @@ export function BrandStrip({ title, href, items, id }: { title: string; href?: s
 export function LandingView({
   tiles,
   carousels,
-  commentsKey,
   tileClass = "image",
 }: {
   tiles: (LinkItem & { img: string })[];
   carousels: { title: string; href: string | null; items: ProductCard[] }[];
-  commentsKey: string;
   tileClass?: string;
 }) {
   return (
@@ -82,7 +79,6 @@ export function LandingView({
           ))}
         </div>
       </div>
-      <CategoryComments storageKey={commentsKey} />
     </div>
   );
 }

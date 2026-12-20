@@ -1,22 +1,13 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { Shell } from "@/components/features/layout/Shell";
-import { ArticleDetail } from "@/components/features/blog/News";
-import { getJournalArticle, routeSlug } from "@/services/catalogService";
+import { ArticleDetailPage, detailMetadata } from "@/components/features/blog/articlePages";
 
 type Props = { params: { slug: string } };
 
-export function generateMetadata({ params }: Props): Metadata {
-  const a = getJournalArticle(routeSlug(params.slug));
-  return a ? { title: `${a.title} | Campvivo` } : {};
+export function generateMetadata({ params }: Props): Promise<Metadata> {
+  return detailMetadata("JOURNAL", params.slug);
 }
 
-export default function JournalArticlePage({ params }: Props) {
-  const a = getJournalArticle(routeSlug(params.slug));
-  if (!a) notFound();
-  return (
-    <Shell page="journal">
-      <ArticleDetail a={a} wrapperClass="ServiceDetail" />
-    </Shell>
-  );
+/** /journal/[slug] — chi tiết bài Hành trình đã xuất bản (FR-21a); không có / chưa đăng → 404. */
+export default function Page({ params }: Props) {
+  return <ArticleDetailPage category="JOURNAL" slug={params.slug} />;
 }

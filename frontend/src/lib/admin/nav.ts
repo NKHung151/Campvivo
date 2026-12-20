@@ -30,7 +30,13 @@ export const isNavParent = (e: AdminNavEntry): e is AdminNavParent => "children"
 
 /** Menu admin — route và quyền theo docs/03-san-pham/pages.md (mục Admin). */
 export const ADMIN_NAV: AdminNavGroup[] = [
-  { label: "Tổng quan", entries: [{ href: "/admin", label: "Dashboard", roles: ADMIN_ONLY }] },
+  {
+    label: "Tổng quan",
+    entries: [
+      { href: "/admin", label: "Dashboard", roles: ADMIN_ONLY },
+      { href: "/admin/notifications", label: "Thông báo", roles: STAFF },
+    ],
+  },
   {
     label: "Bán hàng",
     entries: [
@@ -43,6 +49,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         ],
       },
       { href: "/admin/support", label: "Hỗ trợ khách hàng", roles: STAFF },
+      { href: "/admin/reviews", label: "Đánh giá", roles: STAFF },
     ],
   },
   {
@@ -53,7 +60,6 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         label: "Sản phẩm",
         children: [
           { href: "/admin/products", label: "Danh sách sản phẩm", roles: ADMIN_ONLY },
-          { href: "/admin/products/new", label: "Thêm sản phẩm", roles: ADMIN_ONLY },
           { href: "/admin/categories", label: "Danh mục", roles: ADMIN_ONLY },
         ],
       },
@@ -77,7 +83,6 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         children: [
           { href: "/admin/vouchers", label: "Voucher", roles: ADMIN_ONLY },
           { href: "/admin/campaigns", label: "Chiến dịch giảm giá", roles: ADMIN_ONLY },
-          { href: "/admin/campaigns/new", label: "Tạo chiến dịch", roles: ADMIN_ONLY },
         ],
       },
     ],
@@ -94,6 +99,10 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         ],
       },
     ],
+  },
+  {
+    label: "Chatbot AI",
+    entries: [{ href: "/admin/chatbot/documents", label: "Tài liệu cho chatbot", roles: ADMIN_ONLY }],
   },
   { label: "Hệ thống", entries: [{ href: "/admin/users", label: "Người dùng", roles: ADMIN_ONLY }] },
 ];
