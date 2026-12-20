@@ -114,19 +114,17 @@ function Pager({ pagination, basePath }: { pagination: Pagination; basePath: str
   );
 }
 
-/** Trang danh sách một loại bài (phân trang ở server). `intro`: khối giới thiệu riêng (trang Hướng dẫn chọn đồ). */
+/** Trang danh sách một loại bài (phân trang ở server). */
 export function ArticleList({
   category,
   articles,
   pagination,
   latest,
-  intro,
 }: {
   category: ArticleCategory;
   articles: ArticleSummary[];
   pagination: Pagination;
   latest: ArticleSummary[];
-  intro?: React.ReactNode;
 }) {
   const meta = ARTICLE_CATEGORY[category];
   return (
@@ -138,7 +136,6 @@ export function ArticleList({
           { name: meta.label, href: meta.path },
         ]}
       />
-      {intro}
       <div className="container">
         <div className="tour_heading_1">
           <h1>{meta.label}</h1> <span>({pagination.totalItems.toLocaleString("vi-VN")} bài viết)</span>
