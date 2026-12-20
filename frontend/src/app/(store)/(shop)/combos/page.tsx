@@ -27,6 +27,7 @@ export default async function CombosPage({ searchParams }: Props) {
         bottomHtml={null}
         emptyText="Chưa có combo nào đang bán."
         enableCompare={false}
+        unit="combo"
       />
     </Shell>
   );

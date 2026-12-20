@@ -481,11 +481,6 @@ body {
 }
 
 /* Phân trang của ListingView (trang /promotions) */
-.pg-shop .cv-listing-pages {
-  clear: both;
-  padding: 16px 0 0;
-}
-
 /* Trang chiến dịch /promotions/[slug] (FR-17) */
 .pg-shop .cvPromotionBanner {
   display: block;
@@ -1323,5 +1318,139 @@ a.pdp-benefit-item:hover {
   }
   .masthead .actions .cv-user-name {
     max-width: 76px;
+  }
+}
+
+/* Thanh phân trang chung (components/ui/Pagination) */
+.cv-pager {
+  clear: both;
+  padding: 24px 0 8px;
+  text-align: center;
+}
+.cv-pager ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cv-pager a,
+.cv-pager li span {
+  display: block;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid #d5d8d3;
+  border-radius: 6px;
+  background: #fff;
+  color: #444;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 36px;
+}
+.cv-pager a:hover {
+  border-color: #2f6a3f;
+  color: #2f6a3f;
+}
+.cv-pager li span.current {
+  border-color: #2f6a3f;
+  background: #2f6a3f;
+  color: #fff;
+}
+.cv-pager li span.gap {
+  min-width: 20px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+.cv-pager p {
+  margin: 10px 0 0;
+  color: #777;
+  font-size: 14px;
+}
+
+/* Trang danh sách sản phẩm: cột lọc 240px + lưới 4 cột, cùng một kiểu cho danh mục / thương hiệu / combo / khuyến mãi */
+.pageContent > #ProductCategoryLeft {
+  width: 240px;
+}
+.pageContent > #ProductCategoryRight {
+  width: calc(100% - 264px);
+}
+.pageContent #ProductCategoryRight .group_items {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px;
+}
+.pageContent #ProductCategoryRight .group_items .item {
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  margin: 0;
+}
+.pageContent #ProductCategoryRight .group_items .info {
+  padding: 0 8px;
+}
+/* Tên luôn chiếm 2 dòng, nút So sánh nằm đáy thẻ → sao, giá và nút của cả hàng thẳng nhau */
+.pageContent #ProductCategoryRight .group_items .title {
+  min-height: 2.8em;
+  font-size: 15px;
+}
+.pageContent #ProductCategoryRight .group_items .cmp-tag {
+  margin-top: auto;
+}
+.cv-filter-toggle {
+  display: none;
+}
+@media (min-width: 901px) {
+  /* Cột lọc bám theo khi cuộn; dài hơn màn hình thì cuộn riêng */
+  .pageContent > #ProductCategoryLeft {
+    position: sticky;
+    top: 12px;
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
+    padding-right: 8px;
+    scrollbar-width: thin;
+    scrollbar-color: #cfd4cc transparent;
+  }
+}
+@media (max-width: 1100px) {
+  .pageContent #ProductCategoryRight .group_items {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .cv-filter-toggle {
+    display: block;
+    width: 100%;
+    margin: 0 0 12px;
+    padding: 10px;
+    border: 1px solid #2f6a3f;
+    border-radius: 6px;
+    background: #fff;
+    color: #2f6a3f;
+    font-weight: 600;
+  }
+  .pageContent > #ProductCategoryLeft {
+    display: none;
+    float: none;
+    width: 100%;
+    margin-bottom: 16px;
+  }
+  .pageContent > #ProductCategoryLeft.open {
+    display: block;
+  }
+  .pageContent > #ProductCategoryRight {
+    float: none;
+    width: 100%;
+  }
+}
+@media (max-width: 640px) {
+  .pageContent #ProductCategoryRight .group_items {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 8px;
   }
 }

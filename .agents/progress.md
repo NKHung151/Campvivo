@@ -17,6 +17,14 @@ KHÔNG sửa/xoá dòng cũ — chỉ thêm dòng mới lên đầu danh sách b
 
 ---
 
+### 2026-12-20 — Người 2 (Claude Code) — storefront: chỉnh giao diện, phân trang (nhánh `feature/ui-polish`)
+- Phân trang chung `ui/Pagination` cho danh mục / thương hiệu / combo / khuyến mãi / bài viết; `ListingView` 24 món/trang, lưới 4 cột,
+  cột lọc bám theo, trạng thái lọc + trang trên URL (History API, không gọi lại server). Bỏ lựa chọn "Sản phẩm ưa chuộng" (thực chất là
+  mới nhất) và sửa "Mới nhất" bị xếp ngược.
+- Slider: chấm không vẽ đôi, chấm cuối sáng đúng, dải trang chủ tự chạy. Menu chia cột theo số nhóm, menu Combo có ảnh. Đầu trang giãn cách,
+  tự xuống dòng ở màn hẹp. Lightbox render vào `<body>`. Bỏ dải ảnh danh mục con và khối Campvivology.
+- Còn dang dở: phần còn lại của bản mobile; bảng so sánh sản phẩm (ảnh tràn); trang tìm kiếm vẫn dùng "Xem thêm".
+
 ### 2026-12-16 — Nguyen Nhu Khanh — chatbot: chi phí OpenAI trên dashboard, bật/tắt chatbot, key trong `.env` (nhánh `feature/chatbot-admin`, CHƯA commit)
 - Đã làm (D-55): chatbot-service V3 `chatbot_settings`; `GET /api/chatbot/status` (công khai), `GET|PUT /api/admin/chatbot/settings`,
   `GET /api/admin/chatbot/costs` (OpenAI Costs API, Admin key `OPENAI_ADMIN_KEY`, ngày UTC, cache 5 phút); tắt → 503

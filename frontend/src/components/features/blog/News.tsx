@@ -6,6 +6,7 @@ import type { LinkItem } from "@/types/shop";
 import { ARTICLE_CATEGORIES, ARTICLE_CATEGORY, KNOWLEDGE_LABEL, articleDate, articleUrl } from "@/lib/articles";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { DEAD } from "@/lib/dead-link";
+import { ArticlePager } from "@/components/features/blog/ArticlePager";
 import { FavoriteButton } from "@/components/features/favorite/FavoriteButton";
 
 /**
@@ -90,30 +91,6 @@ function ArticleNav({ current, latest }: { current: ArticleCategory; latest: Art
   );
 }
 
-function Pager({ pagination, basePath }: { pagination: Pagination; basePath: string }) {
-  const { currentPage: page, totalPages: pages } = pagination;
-  if (pages <= 1) return null;
-  const pageHref = (n: number) => (n === 1 ? basePath : `${basePath}/page/${n}`);
-  return (
-    <div className="SplitPages">
-      {page > 1 && <SmartLink className="prev" title="Trang trước" href={pageHref(page - 1)} />}
-      {Array.from({ length: pages }, (_, i) => i + 1).map((n) =>
-        n === page ? (
-          <a className="current" key={n} aria-current="page">
-            {n}
-          </a>
-        ) : (
-          <SmartLink className="other" href={pageHref(n)} key={n}>
-            {String(n)}
-          </SmartLink>
-        ),
-      )}
-      {page < pages && <SmartLink className="next" title="Trang sau" href={pageHref(page + 1)} />}
-      {page < pages && <SmartLink className="last" title="Trang cuối" href={pageHref(pages)} />}
-    </div>
-  );
-}
-
 /** Trang danh sách một loại bài (phân trang ở server). */
 export function ArticleList({
   category,
@@ -152,7 +129,7 @@ export function ArticleList({
             ) : (
               <p className="cv-empty">Chưa có bài viết nào trong mục này.</p>
             )}
-            <Pager pagination={pagination} basePath={meta.path} />
+            <ArticlePager pagination={pagination} basePath={meta.path} />
           </div>
         </div>
       </div>

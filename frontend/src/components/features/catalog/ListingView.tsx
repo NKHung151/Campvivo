@@ -1,19 +1,20 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- catalogue imagery is served as-is */
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { useMemo, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import type { Filter, LinkItem, ProductCard } from "@/types/shop";
 import { GridCard } from "@/components/features/catalog/ProductCard";
+import { Pagination } from "@/components/ui/Pagination";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { Breadcrumb } from "@/components/features/layout/Breadcrumb";
 import { CompareBar, useCompare } from "@/components/features/catalog/Compare";
 
+/** Thứ tự mặc định (không có `?sort`) là mới nhất trước — đúng thứ tự API trả về. */
 const SORTS = [
-  { key: "", label: "Sản phẩm ưa chuộng" },
+  { key: "", label: "Mới nhất" },
   { key: "price", label: "Giá thấp đến cao" },
   { key: "price-desc", label: "Giá cao đến thấp" },
-  { key: "new", label: "Mới nhất" },
   { key: "discount", label: "Giảm giá" },
 ];
 
@@ -42,6 +43,12 @@ const PRICE_RANGES = [
   { label: "3 – 5 triệu", min: 3_000_000, max: 5_000_000 },
   { label: "Trên 5 triệu", min: 5_000_000, max: Infinity },
 ];
+
+/** Số sản phẩm mỗi trang — chia hết cho 2, 3 và 4 cột nên hàng cuối của trang đầy không bị lẻ. */
+const PAGE_SIZE = 24;
+
+/** Tên tham số trên URL của một nhóm lọc. */
+const filterParam = (title: string, i: number) => (fold(title) === "thuong hieu" ? "brand" : `f${i}`);
 
 /**
  * Filters are evaluated against what the mock data knows about a product (brand, name, price).
@@ -88,26 +95,56 @@ export interface ListingProps {
   stockFilter?: boolean;
   /** Tên trang hiện cuối đường dẫn, bỏ tiêu đề lớn (trang danh mục DB). */
   titleInBreadcrumb?: boolean;
-  /** Số sản phẩm mỗi trang; bỏ trống = hiện tất cả (giữ nguyên trang danh mục/thương hiệu). */
-  pageSize?: number;
+  /** Đơn vị đếm ở thanh phân trang (mặc định "sản phẩm"). */
+  unit?: string;
   /** Ẩn bộ lọc "Đang giảm giá" khi mọi sản phẩm đều đang giảm (trang /promotions). */
   hideSaleFilter?: boolean;
 }
 
+/**
+ * Trang danh sách dùng chung (danh mục, thương hiệu, combo, khuyến mãi): cột lọc trái + lưới + phân trang.
+ * Lọc / sắp xếp / số trang nằm trên URL (`?brand=&price=&sale=1&stock=1&sort=&page=`) để F5, quay lại và gửi link vẫn giữ;
+ * lọc chạy ở client trên danh sách đã tải nên đổi URL bằng History API, không gọi lại server.
+ */
 export function ListingView(props: ListingProps) {
   const { title, breadcrumbs, intro, sideCats, filters, guide, products, bottomHtml } = props;
-  const [sort, setSort] = useState("");
-  const [onSale, setOnSale] = useState(false);
-  const [inStockOnly, setInStockOnly] = useState(false);
-  const [priceRange, setPriceRange] = useState<number | null>(null);
-  const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [swatchImg, setSwatchImg] = useState<Record<string, string>>({});
   const compare = useCompare();
   /** Đường dẫn trang hiện tại — tô đậm mục đang xem trong khối "Danh mục". */
-  const pathname = decodeURIComponent(usePathname() ?? "");
-  const gridRef = useRef<HTMLDivElement>(null);
+  const rawPath = usePathname() ?? "";
+  const pathname = decodeURIComponent(rawPath);
+  const params = useSearchParams();
+  const category = params.get("category");
+  const here = category ? `${pathname}?category=${category}` : pathname;
+
+  const sort = SORTS.some((s) => s.key === params.get("sort")) ? params.get("sort")! : "";
+  const onSale = params.get("sale") === "1";
+  const inStockOnly = params.get("stock") === "1";
+  const priceIdx = PRICE_RANGES.findIndex((r) => `${r.min}` === params.get("price"));
+  const priceRange = priceIdx >= 0 ? priceIdx : null;
+  const query = params.toString();
+  const selected = useMemo(() => {
+    const p = new URLSearchParams(query);
+    return Object.fromEntries(filters.map((f, i) => [`${i}:${f.title}`, p.getAll(filterParam(f.title, i)).filter((o) => f.options.includes(o))]));
+  }, [filters, query]);
+
+  const urlWith = (change: (p: URLSearchParams) => void) => {
+    const p = new URLSearchParams(query);
+    change(p);
+    const q = p.toString();
+    return q ? `${rawPath}?${q}` : rawPath;
+  };
+  /** Đổi lọc / sắp xếp: về trang 1 và thay URL tại chỗ (nút quay lại không phải lùi qua từng ô đã tích). */
+  const setParam = (name: string, value: string | null) =>
+    window.history.replaceState(null, "", urlWith((p) => {
+      p.delete("page");
+      if (value) p.set(name, value);
+      else p.delete(name);
+    }));
+  const topRef = useRef<HTMLDivElement>(null);
+  /** Màn hẹp: cột lọc gập lại sau nút "Bộ lọc". */
+  const [showFilters, setShowFilters] = useState(false);
 
   const list = useMemo(() => {
     let l = products.filter((p) => (!onSale || discountPct(p) > 0) && (!inStockOnly || p.inStock !== false));
@@ -121,27 +158,32 @@ export function ListingView(props: ListingProps) {
     const by = [...l];
     if (sort === "price") by.sort((a, b) => (a.price ?? 0) - (b.price ?? 0));
     if (sort === "price-desc") by.sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
-    if (sort === "new") by.reverse();
     if (sort === "discount") by.sort((a, b) => discountPct(b) - discountPct(a));
     return by;
   }, [products, onSale, inStockOnly, priceRange, selected, sort]);
 
-  // Đổi bộ lọc/sắp xếp → về trang 1
-  useEffect(() => setPage(1), [onSale, inStockOnly, priceRange, selected, sort]);
-  const pages = props.pageSize ? Math.max(1, Math.ceil(list.length / props.pageSize)) : 1;
-  const shown = props.pageSize ? list.slice((page - 1) * props.pageSize, page * props.pageSize) : list;
+  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  // ?page sai hoặc vượt quá → kéo về trang hợp lệ gần nhất
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(params.get("page"))) || 1));
+  const shown = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const pageHref = (n: number) => urlWith((p) => (n > 1 ? p.set("page", String(n)) : p.delete("page")));
   const goTo = (n: number) => {
-    setPage(n);
-    gridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.history.pushState(null, "", pageHref(n));
+    topRef.current?.scrollIntoView({ block: "start" });
   };
 
-  const toggle = (group: string, opt: string) =>
-    setSelected((s) => {
-      const cur = s[group] ?? [];
-      return { ...s, [group]: cur.includes(opt) ? cur.filter((x) => x !== opt) : [...cur, opt] };
-    });
+  const toggle = (title: string, i: number, opt: string) =>
+    window.history.replaceState(null, "", urlWith((p) => {
+      const name = filterParam(title, i);
+      const cur = p.getAll(name);
+      p.delete("page");
+      p.delete(name);
+      (cur.includes(opt) ? cur.filter((x) => x !== opt) : [...cur, opt]).forEach((x) => p.append(name, x));
+    }));
 
-  const sortLabel = SORTS.find((s) => s.key === sort && sort)?.label ?? "Lựa chọn tiêu chí";
+  const filterCount = Object.values(selected).flat().length + Number(onSale) + Number(inStockOnly) + Number(priceRange !== null);
+
+  const sortLabel = SORTS.find((s) => s.key === sort)?.label;
 
   const cards = shown.map((p) => (
     <GridCard
@@ -170,7 +212,7 @@ export function ListingView(props: ListingProps) {
     <>
       <div className="pageContent">
         {breadcrumbs.length > 0 && <Breadcrumb items={breadcrumbs} current={props.titleInBreadcrumb ? title : undefined} />}
-        <div className={`pageSort border-none${props.titleInBreadcrumb ? " cv-no-title" : ""}`}>
+        <div ref={topRef} className={`pageSort border-none${props.titleInBreadcrumb ? " cv-no-title" : ""}`}>
           {props.titleInBreadcrumb ? (
             // Tên trang đã nằm cuối đường dẫn → tiêu đề lớn chỉ giữ cho trình đọc màn hình
             <h1 className="cv-sr-only">{title}</h1>
@@ -193,7 +235,7 @@ export function ListingView(props: ListingProps) {
                   href="#"
                   onClick={(e) => {
                     e.preventDefault();
-                    setSort(s.key);
+                    setParam("sort", s.key);
                   }}
                 >
                   {s.label}
@@ -209,7 +251,11 @@ export function ListingView(props: ListingProps) {
             {props.tabs.articles && <span className="category-tab article-tab">{props.tabs.articles}</span>}
           </div>
         )}
-        <div id="ProductCategoryLeft">
+        <button type="button" className="cv-filter-toggle" aria-expanded={showFilters} aria-controls="ProductCategoryLeft" onClick={() => setShowFilters((v) => !v)}>
+          {showFilters ? "Ẩn bộ lọc" : "Danh mục & bộ lọc"}
+          {filterCount > 0 && ` (${filterCount})`}
+        </button>
+        <div id="ProductCategoryLeft" className={showFilters ? "open" : undefined}>
           {sideCats.length > 0 && (
             <div id="SubProductLeftCategory">
               {/* Xổ / thu gọn giống các nhóm lọc bên dưới (mặc định mở) */}
@@ -235,8 +281,8 @@ export function ListingView(props: ListingProps) {
                       <div className="item_categoryLeft">
                         <span />
                         <SmartLink
-                          className={`cate${c.href === pathname ? " current" : ""}`}
-                          aria-current={c.href === pathname ? "page" : undefined}
+                          className={`cate${c.href === here ? " current" : ""}`}
+                          aria-current={c.href === here ? "page" : undefined}
                           title={c.name}
                           href={c.href}
                         >
@@ -264,7 +310,7 @@ export function ListingView(props: ListingProps) {
                         href="#"
                         onClick={(e) => {
                           e.preventDefault();
-                          setPriceRange((cur) => (cur === i ? null : i));
+                          setParam("price", priceRange === i ? null : `${r.min}`);
                         }}
                       >
                         {r.label}
@@ -287,7 +333,7 @@ export function ListingView(props: ListingProps) {
                     href="#"
                     onClick={(e) => {
                       e.preventDefault();
-                      setOnSale((v) => !v);
+                      setParam("sale", onSale ? null : "1");
                     }}
                   >
                     Đang giảm giá{" "}
@@ -312,7 +358,7 @@ export function ListingView(props: ListingProps) {
                       href="#"
                       onClick={(e) => {
                         e.preventDefault();
-                        setInStockOnly((v) => !v);
+                        setParam("stock", inStockOnly ? null : "1");
                       }}
                     >
                       Còn hàng
@@ -342,7 +388,7 @@ export function ListingView(props: ListingProps) {
                             href="#"
                             onClick={(e) => {
                               e.preventDefault();
-                              toggle(gk, o);
+                              toggle(f.title, fi, o);
                             }}
                           >
                             {o}
@@ -357,24 +403,14 @@ export function ListingView(props: ListingProps) {
           )}
         </div>
         <div id="ProductCategoryRight">
-          <div id={props.gridId ?? "ProductCategory"} ref={gridRef}>
+          <div id={props.gridId ?? "ProductCategory"}>
             {cards.length ? (
               <div className="group_items">{cards}</div>
             ) : (
               <div className="cv-empty">{props.emptyText ?? "Không tìm thấy sản phẩm phù hợp với tiêu chí đã chọn."}</div>
             )}
           </div>
-          {pages > 1 && (
-            <div className="SplitPages cv-listing-pages">
-              {page > 1 && <a className="prev" href="#" aria-label="Trang trước" onClick={(e) => (e.preventDefault(), goTo(page - 1))} />}
-              {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
-                <a key={n} href="#" className={n === page ? "current" : "other"} onClick={(e) => (e.preventDefault(), goTo(n))}>
-                  {n}
-                </a>
-              ))}
-              {page < pages && <a className="next" href="#" aria-label="Trang sau" onClick={(e) => (e.preventDefault(), goTo(page + 1))} />}
-            </div>
-          )}
+          <Pagination page={page} pages={pages} href={pageHref} onGo={goTo} total={list.length} pageSize={PAGE_SIZE} unit={props.unit ?? "sản phẩm"} />
         </div>
         <div className="cb h20" />
         {bottomHtml && <div className="motaThuonghieu" dangerouslySetInnerHTML={{ __html: bottomHtml }} />}

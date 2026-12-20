@@ -21,7 +21,6 @@ export default async function PromotionsPage() {
         products={page.products}
         bottomHtml={null}
         priceFilter
-        pageSize={24}
         hideSaleFilter
         emptyText={page.products.length ? undefined : "Hiện chưa có sản phẩm nào đang giảm giá. Quay lại sau nhé!"}
       />
