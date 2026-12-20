@@ -2093,24 +2093,6 @@ footer .block3 .company {
   margin-bottom: 20px;
   color: #555;
 }
-footer .block3 .desc {
-  font-size: 14px;
-}
-footer .social {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 20px;
-}
-footer .social a {
-  display: flex;
-  align-items: center;
-  border-radius: 4px;
-  margin: 0 8px;
-}
-footer .social a:hover img {
-  filter: brightness(0) saturate(100%) invert(35%) sepia(0%) saturate(0%)
-    hue-rotate(155deg) brightness(91%) contrast(85%);
-}
 .youtube-iframe-wrap {
   position: relative;
   width: 100%;
