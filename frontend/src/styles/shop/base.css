@@ -550,10 +550,10 @@ a.simple-button-plugin:hover {
   width: 100%;
   padding-left: 0;
 }
-/* Menu danh mục (D-38): lưới 4 cột, nhóm cao theo nội dung, không chừa chỗ banner / ảnh nhóm */
+/* Menu danh mục (D-38): lưới --menu-cols cột (Header đặt theo số nhóm), nhóm cao theo nội dung, không chừa chỗ banner / ảnh nhóm */
 .menuMain .leftmenu.leftmenu-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--menu-cols, 4), minmax(0, 1fr));
   column-gap: 32px;
   row-gap: 24px;
   align-items: start;
@@ -569,6 +569,12 @@ a.simple-button-plugin:hover {
 }
 .menuMain .leftmenu-grid .cateName .head {
   min-height: 0;
+}
+/* 1–2 nhóm: sản phẩm trong nhóm xếp 2 cột */
+.menuMain .leftmenu-wide .cateName .head {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
 }
 .menuMain .leftmenu-grid a.subcate {
   padding-bottom: 8px;

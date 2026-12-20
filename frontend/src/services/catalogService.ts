@@ -209,7 +209,7 @@ async function knowledgeMenu(): Promise<MenuItem[]> {
 }
 
 /**
- * Một lần gọi "bán chạy theo danh mục" dùng chung cho menu (3 món), ảnh danh mục (món đầu) và các dải sản phẩm (6 món):
+ * Một lần gọi "bán chạy theo danh mục" dùng chung cho menu (3 hoặc 6 món), ảnh danh mục (món đầu) và các dải sản phẩm (6 món):
  * cùng tham số nên React cache() chỉ gọi API một lần mỗi lượt dựng trang.
  */
 const BEST_PER_CATEGORY = 6;
@@ -219,7 +219,7 @@ const MENU_BRANDS = 15;
 
 /**
  * Menu chính, toàn bộ từ DB, gọi API SONG SONG:
- * - danh mục cấp 1 → nhóm cấp 2 (D-38), dưới mỗi nhóm 3 sản phẩm bán chạy kèm ảnh nhỏ;
+ * - danh mục cấp 1 → nhóm cấp 2 (D-38), dưới mỗi nhóm 3 sản phẩm bán chạy kèm ảnh nhỏ (6 nếu chỉ có 1–2 nhóm);
  * - Combo (nhóm theo danh mục cấp 1); Kiến thức (bài viết); Thương hiệu (hãng có nhiều sản phẩm nhất); Khuyến mãi.
  */
 export const getMenu = cache(async (): Promise<MenuItem[]> => {
@@ -230,14 +230,15 @@ export const getMenu = cache(async (): Promise<MenuItem[]> => {
     knowledgeMenu(),
     getBrandList().catch(() => [] as ApiBrand[]),
   ]);
-  const topByCategory = new Map(bestSellers.map((b) => [b.categoryId, b.items.slice(0, 3)]));
+  const topByCategory = new Map(bestSellers.map((b) => [b.categoryId, b.items]));
   const categoryMenu: MenuItem[] = tree.map((root) => ({
     ...catLink(root),
     special: false,
     rightHtml: null,
     groups: root.children.map((g) => ({
       ...catLink(g),
-      links: (topByCategory.get(g.id) ?? []).map((p) => ({ name: p.name, href: productHref(p.slug), img: p.primaryImageUrl ?? undefined })),
+      // Ít danh mục con (Xe đạp): mỗi nhóm rộng nửa menu nên hiện gấp đôi sản phẩm cho kín chỗ
+      links: (topByCategory.get(g.id) ?? []).slice(0, root.children.length <= 2 ? BEST_PER_CATEGORY : 3).map((p) => ({ name: p.name, href: productHref(p.slug), img: p.primaryImageUrl ?? undefined })),
       more: [],
     })),
   }));
