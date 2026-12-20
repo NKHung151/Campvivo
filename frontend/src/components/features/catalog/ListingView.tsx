@@ -3,7 +3,9 @@
 
 import { useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import type { Filter, LinkItem, ProductCard } from "@/types/shop";
+import type { LinkItem, ProductCard } from "@/types/shop";
+import { applyFilters, buildGroups, discountPct, readSelected, type FilterGroupKey } from "@/lib/listingFilters";
+import { FilterGroupBox } from "@/components/features/catalog/FilterGroupBox";
 import { GridCard } from "@/components/features/catalog/ProductCard";
 import { Pagination } from "@/components/ui/Pagination";
 import { SmartLink } from "@/components/ui/SmartLink";
@@ -18,65 +20,14 @@ const SORTS = [
   { key: "discount", label: "Giảm giá" },
 ];
 
-const COLORS: Record<string, string[]> = {
-  "Xanh lá": ["xanh lá", "xanh rêu", "green", "olive", "army"],
-  "Xanh lam": ["xanh lam", "xanh dương", "xanh navy", "blue", "navy"],
-  "Ghi xám": ["ghi", "xám", "grey", "gray"],
-  "Rằn ri": ["rằn ri", "camo"],
-  "Nhiều màu": ["nhiều màu", "multi"],
-};
-
-const fold = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/đ/g, "d");
-
-const discountPct = (p: ProductCard) => (p.oldPrice && p.price ? 1 - p.price / p.oldPrice : 0);
-
-/** Khoảng giá (giá đang bán — sau chiến dịch), bật bằng prop `priceFilter`. `max` không tính. */
-const PRICE_RANGES = [
-  { label: "Dưới 500.000đ", min: 0, max: 500_000 },
-  { label: "500.000đ – 1 triệu", min: 500_000, max: 1_000_000 },
-  { label: "1 – 3 triệu", min: 1_000_000, max: 3_000_000 },
-  { label: "3 – 5 triệu", min: 3_000_000, max: 5_000_000 },
-  { label: "Trên 5 triệu", min: 5_000_000, max: Infinity },
-];
-
 /** Số sản phẩm mỗi trang — chia hết cho 2, 3 và 4 cột nên hàng cuối của trang đầy không bị lẻ. */
 const PAGE_SIZE = 24;
-
-/** Tên tham số trên URL của một nhóm lọc. */
-const filterParam = (title: string, i: number) => (fold(title) === "thuong hieu" ? "brand" : `f${i}`);
-
-/**
- * Filters are evaluated against what the mock data knows about a product (brand, name, price).
- * The catalog API should filter on real attributes; name matching is a local stand-in.
- */
-function matches(p: ProductCard, group: string, option: string): boolean {
-  const name = fold(p.name);
-  if (/thuong hieu/.test(fold(group))) {
-    const b = fold(p.brand);
-    const o = fold(option).replace(/\b(usa|korea|china|italia|outdoor)\b/g, "").trim();
-    return Boolean(b) && (b.includes(o) || o.includes(b) || name.includes(o));
-  }
-  if (/mau sac/.test(fold(group))) {
-    const words = COLORS[option] ?? [option.toLowerCase()];
-    return words.some((w) => name.includes(fold(w)));
-  }
-  const o = fold(option).split(/\s+-\s+/)[0];
-  const lit = o.match(/(\d+(?:\+\d+)?)\s*(lit|l)\b/);
-  if (lit) return new RegExp(`\\b${lit[1].replace("+", "\\+")}\\s*l`).test(name);
-  return name.includes(o);
-}
 
 export interface ListingProps {
   title: string;
   breadcrumbs: LinkItem[];
   intro: string | null;
   sideCats: LinkItem[];
-  filters: Filter[];
   guide: string | null;
   products: ProductCard[];
   bottomHtml: string | null;
@@ -89,16 +40,12 @@ export interface ListingProps {
   gridId?: string;
   /** Tiêu đề khối liên kết bên trái (mặc định "Danh mục"). */
   sideTitle?: string;
-  /** Hiện bộ lọc khoảng giá (trang /promotions, danh mục DB). */
-  priceFilter?: boolean;
-  /** Hiện bộ lọc "Còn hàng" (danh mục DB — thẻ có `inStock`). */
-  stockFilter?: boolean;
+  /** Hiện nhóm lọc "Thương hiệu" (trang của một hãng và combo thì không cần). */
+  brandFilter?: boolean;
   /** Tên trang hiện cuối đường dẫn, bỏ tiêu đề lớn (trang danh mục DB). */
   titleInBreadcrumb?: boolean;
   /** Đơn vị đếm ở thanh phân trang (mặc định "sản phẩm"). */
   unit?: string;
-  /** Ẩn bộ lọc "Đang giảm giá" khi mọi sản phẩm đều đang giảm (trang /promotions). */
-  hideSaleFilter?: boolean;
 }
 
 /**
@@ -107,7 +54,7 @@ export interface ListingProps {
  * lọc chạy ở client trên danh sách đã tải nên đổi URL bằng History API, không gọi lại server.
  */
 export function ListingView(props: ListingProps) {
-  const { title, breadcrumbs, intro, sideCats, filters, guide, products, bottomHtml } = props;
+  const { title, breadcrumbs, intro, sideCats, guide, products, bottomHtml } = props;
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [swatchImg, setSwatchImg] = useState<Record<string, string>>({});
   const compare = useCompare();
@@ -119,15 +66,9 @@ export function ListingView(props: ListingProps) {
   const here = category ? `${pathname}?category=${category}` : pathname;
 
   const sort = SORTS.some((s) => s.key === params.get("sort")) ? params.get("sort")! : "";
-  const onSale = params.get("sale") === "1";
-  const inStockOnly = params.get("stock") === "1";
-  const priceIdx = PRICE_RANGES.findIndex((r) => `${r.min}` === params.get("price"));
-  const priceRange = priceIdx >= 0 ? priceIdx : null;
   const query = params.toString();
-  const selected = useMemo(() => {
-    const p = new URLSearchParams(query);
-    return Object.fromEntries(filters.map((f, i) => [`${i}:${f.title}`, p.getAll(filterParam(f.title, i)).filter((o) => f.options.includes(o))]));
-  }, [filters, query]);
+  const selected = useMemo(() => readSelected(new URLSearchParams(query), products), [query, products]);
+  const groups = useMemo(() => buildGroups(products, selected, Boolean(props.brandFilter)), [products, selected, props.brandFilter]);
 
   const urlWith = (change: (p: URLSearchParams) => void) => {
     const p = new URLSearchParams(query);
@@ -136,31 +77,22 @@ export function ListingView(props: ListingProps) {
     return q ? `${rawPath}?${q}` : rawPath;
   };
   /** Đổi lọc / sắp xếp: về trang 1 và thay URL tại chỗ (nút quay lại không phải lùi qua từng ô đã tích). */
-  const setParam = (name: string, value: string | null) =>
+  const replace = (change: (p: URLSearchParams) => void) =>
     window.history.replaceState(null, "", urlWith((p) => {
       p.delete("page");
-      if (value) p.set(name, value);
-      else p.delete(name);
+      change(p);
     }));
   const topRef = useRef<HTMLDivElement>(null);
   /** Màn hẹp: cột lọc gập lại sau nút "Bộ lọc". */
   const [showFilters, setShowFilters] = useState(false);
 
   const list = useMemo(() => {
-    let l = products.filter((p) => (!onSale || discountPct(p) > 0) && (!inStockOnly || p.inStock !== false));
-    if (priceRange !== null) {
-      const r = PRICE_RANGES[priceRange];
-      l = l.filter((p) => (p.price ?? 0) >= r.min && (p.price ?? 0) < r.max);
-    }
-    for (const [group, opts] of Object.entries(selected)) {
-      if (opts.length) l = l.filter((p) => opts.some((o) => matches(p, group.replace(/^\d+:/, ""), o)));
-    }
-    const by = [...l];
+    const by = applyFilters(products, selected);
     if (sort === "price") by.sort((a, b) => (a.price ?? 0) - (b.price ?? 0));
     if (sort === "price-desc") by.sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
     if (sort === "discount") by.sort((a, b) => discountPct(b) - discountPct(a));
     return by;
-  }, [products, onSale, inStockOnly, priceRange, selected, sort]);
+  }, [products, selected, sort]);
 
   const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   // ?page sai hoặc vượt quá → kéo về trang hợp lệ gần nhất
@@ -172,16 +104,15 @@ export function ListingView(props: ListingProps) {
     topRef.current?.scrollIntoView({ block: "start" });
   };
 
-  const toggle = (title: string, i: number, opt: string) =>
-    window.history.replaceState(null, "", urlWith((p) => {
-      const name = filterParam(title, i);
-      const cur = p.getAll(name);
-      p.delete("page");
-      p.delete(name);
-      (cur.includes(opt) ? cur.filter((x) => x !== opt) : [...cur, opt]).forEach((x) => p.append(name, x));
-    }));
+  const toggle = (key: FilterGroupKey, value: string) =>
+    replace((p) => {
+      p.delete(key);
+      const cur = selected[key];
+      (cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value]).forEach((v) => p.append(key, v));
+    });
+  const clearFilters = () => replace((p) => (Object.keys(selected) as FilterGroupKey[]).forEach((k) => p.delete(k)));
 
-  const filterCount = Object.values(selected).flat().length + Number(onSale) + Number(inStockOnly) + Number(priceRange !== null);
+  const filterCount = Object.values(selected).flat().length;
 
   const sortLabel = SORTS.find((s) => s.key === sort)?.label;
 
@@ -235,7 +166,7 @@ export function ListingView(props: ListingProps) {
                   href="#"
                   onClick={(e) => {
                     e.preventDefault();
-                    setParam("sort", s.key);
+                    replace((p) => (s.key ? p.set("sort", s.key) : p.delete("sort")));
                   }}
                 >
                   {s.label}
@@ -295,112 +226,19 @@ export function ListingView(props: ListingProps) {
               </div>
             </div>
           )}
-          {props.priceFilter && (
-            <div id="price-option" className="filter-wrap">
-              <div className="filter">
-                <div className={`title${open.__price === false ? "" : " active"}`} onClick={() => setOpen((o) => ({ ...o, __price: o.__price === false }))}>
-                  Khoảng giá
-                </div>
-                {open.__price !== false && (
-                  <div className="filterFrame">
-                    {PRICE_RANGES.map((r, i) => (
-                      <a
-                        key={r.label}
-                        className={`sub-filter nm${priceRange === i ? " current" : ""}`}
-                        href="#"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          setParam("price", priceRange === i ? null : `${r.min}`);
-                        }}
-                      >
-                        {r.label}
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
+          {filterCount > 0 && (
+            <div className="cv-fsummary">
+              <span>
+                <b>{list.length}</b> {props.unit ?? "sản phẩm"}
+              </span>
+              <button type="button" onClick={clearFilters}>
+                Xoá bộ lọc
+              </button>
             </div>
           )}
-          <div id="promotion-option" className="filter-wrap" hidden={props.hideSaleFilter}>
-            <div className="filter">
-              <div className={`title${open.__promo === false ? "" : " active"}`} onClick={() => setOpen((o) => ({ ...o, __promo: o.__promo === false }))}>
-                Khuyến mại
-              </div>
-              {open.__promo !== false && (
-                <div className="filterFrame">
-                  <a
-                    className={`sub-filter nm${onSale ? " current" : ""}`}
-                    href="#"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setParam("sale", onSale ? null : "1");
-                    }}
-                  >
-                    Đang giảm giá{" "}
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24">
-                      <path d="m19.1 9.45-9 12a.75.75 0 0 1-.6.3.92.92 0 0 1-.28-.05.74.74 0 0 1-.46-.79l.89-7.16H5.5a.74.74 0 0 1-.6-.3.76.76 0 0 1-.12-.67l3-10a.76.76 0 0 1 .72-.53h7a.74.74 0 0 1 .64.36.76.76 0 0 1 0 .73l-2.43 4.91h4.79a.76.76 0 0 1 .67.41.75.75 0 0 1-.07.79z" fill="#000" />
-                    </svg>
-                  </a>
-                </div>
-              )}
-            </div>
-          </div>
-          {props.stockFilter && (
-            <div id="stock-option" className="filter-wrap">
-              <div className="filter">
-                <div className={`title${open.__stock === false ? "" : " active"}`} onClick={() => setOpen((o) => ({ ...o, __stock: o.__stock === false }))}>
-                  Tình trạng
-                </div>
-                {open.__stock !== false && (
-                  <div className="filterFrame">
-                    <a
-                      className={`sub-filter nm${inStockOnly ? " current" : ""}`}
-                      href="#"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setParam("stock", inStockOnly ? null : "1");
-                      }}
-                    >
-                      Còn hàng
-                    </a>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-          {filters.length > 0 && (
-            <div id="spft" className="filter-wrap">
-              {filters.map((f, fi) => {
-                const gk = `${fi}:${f.title}`;
-                const isOpen = open[gk] !== false;
-                return (
-                  <div className="filter" key={gk}>
-                    <div className={`title${isOpen ? " active" : ""}`} onClick={() => setOpen((o) => ({ ...o, [gk]: !isOpen }))}>
-                      {f.title}
-                    </div>
-                    {isOpen && (
-                      <div className="filterFrame">
-                        {/* Mock data repeats some options (e.g. "Merida" twice); they filter identically. */}
-                        {[...new Set(f.options)].map((o) => (
-                          <a
-                            key={o}
-                            className={`sub-filter nm${selected[gk]?.includes(o) ? " current" : ""}`}
-                            href="#"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              toggle(f.title, fi, o);
-                            }}
-                          >
-                            {o}
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          {groups.map((g) => (
+            <FilterGroupBox key={g.key} group={g} selected={selected[g.key]} onToggle={(v) => toggle(g.key, v)} />
+          ))}
         </div>
         <div id="ProductCategoryRight">
           <div id={props.gridId ?? "ProductCategory"}>

@@ -65,11 +65,6 @@ export interface HomeData {
   stores: { title: string; href: string; img: string }[];
 }
 
-export interface Filter {
-  title: string;
-  options: string[];
-}
-
 export interface Listing {
   slug: string;
   kind: "listing";
@@ -77,7 +72,6 @@ export interface Listing {
   intro: string | null;
   breadcrumbs: LinkItem[];
   sideCats: LinkItem[];
-  filters: Filter[];
   guide: string | null;
   products: string[];
   bottomHtml: string | null;

@@ -351,9 +351,6 @@ export const getCategoryPage = cache(
     const items = await listAllProducts({ category: slug });
     const children = node.children.map(catLink);
     const parent = ancestors[ancestors.length - 1];
-    const brands = Array.from(new Set(items.map((p) => p.brand).filter((b): b is string => Boolean(b)))).sort((a, b) =>
-      a.localeCompare(b, "vi")
-    );
     const category: Listing = {
       slug,
       kind: "listing",
@@ -362,7 +359,6 @@ export const getCategoryPage = cache(
       breadcrumbs: [{ name: "Sản phẩm", href: "/products" }, ...ancestors.map(catLink)],
       // Nhóm cấp 1: các danh mục con. Danh mục con: đủ các danh mục cùng nhóm (gồm chính nó — tô đậm ở ListingView)
       sideCats: children.length ? children : (parent?.children ?? []).map(catLink),
-      filters: brands.length ? [{ title: "Thương hiệu", options: brands }] : [],
       guide: null,
       products: [],
       bottomHtml: null,
@@ -444,7 +440,6 @@ export const getBrandPage = cache(
         ...(current ? [{ name: db.name, href }] : []),
       ],
       sideCats: cats.length > 1 ? [{ name: `Tất cả sản phẩm ${db.name}`, href }, ...cats.map((c) => ({ name: c.name, href: `${href}?category=${c.slug}` }))] : [],
-      filters: [],
       guide: null,
       products: [],
       bottomHtml: null,
@@ -538,12 +533,8 @@ export async function getHomeData() {
  */
 export async function getPromotionsListing() {
   const [items, campaigns] = await Promise.all([listAllProducts({ onSale: true }), listCampaigns()]);
-  const brands = Array.from(new Set(items.map((p) => p.brand).filter((b): b is string => Boolean(b)))).sort((a, b) =>
-    a.localeCompare(b, "vi")
-  );
   return {
     sideCats: campaigns.map((c) => ({ name: c.name, href: `/promotions/${c.slug}` })),
-    filters: brands.length > 1 ? [{ title: "Thương hiệu", options: brands }] : [],
     products: items.map(toCard),
   };
 }

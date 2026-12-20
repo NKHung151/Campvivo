@@ -25,12 +25,10 @@ export default async function CategoryPage({ params }: Props) {
         breadcrumbs={c.breadcrumbs}
         intro={c.intro}
         sideCats={c.sideCats}
-        filters={c.filters}
         guide={c.guide}
         products={page.products}
         bottomHtml={c.bottomHtml}
-        priceFilter
-        stockFilter
+        brandFilter
         titleInBreadcrumb
       />
     </Shell>
