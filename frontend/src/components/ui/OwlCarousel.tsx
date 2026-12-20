@@ -15,7 +15,7 @@ interface Props {
   nav?: boolean;
   dots?: boolean;
   loop?: boolean;
-  /** Tự chuyển sang trang kế sau mỗi N ms; dừng khi rê chuột / focus, khi ngoài màn hình và khi người dùng tắt hiệu ứng động. */
+  /** Tự chuyển sang trang kế sau mỗi N ms; dừng khi chuột đang di chuyển trên dải / focus, khi ngoài màn hình và khi người dùng tắt hiệu ứng động. */
   autoplay?: number;
   autoWidth?: boolean;
   navText?: [React.ReactNode, React.ReactNode];
@@ -45,6 +45,7 @@ export function OwlCarousel({
   const [index, setIndex] = useState(0);
   const [offsets, setOffsets] = useState<number[]>([]);
   const [hover, setHover] = useState(false);
+  const idleTimer = useRef<ReturnType<typeof setTimeout>>();
   const [inView, setInView] = useState(false);
   const drag = useRef<{ x: number; dx: number } | null>(null);
   const [dragDx, setDragDx] = useState(0);
@@ -117,6 +118,19 @@ export function OwlCarousel({
   // Trang cuối thường thiếu hàng nên dải dừng sớm hơn (12 món, 5 món/trang: dừng ở món thứ 8) — chạm cuối là trang cuối.
   const activePage = autoWidth ? clamped : clamped >= maxIndex ? pages - 1 : Math.min(pages - 2, Math.round(clamped / perView));
 
+  // Chỉ coi là đang xem khi chuột còn di chuyển: trang chủ toàn dải nên con trỏ để yên luôn nằm trên một dải nào đó
+  const onMouseMove = () => {
+    if (!autoplay) return;
+    setHover(true);
+    clearTimeout(idleTimer.current);
+    idleTimer.current = setTimeout(() => setHover(false), 1500);
+  };
+  const onLeave = () => {
+    clearTimeout(idleTimer.current);
+    setHover(false);
+  };
+  useEffect(() => () => clearTimeout(idleTimer.current), []);
+
   const onPointerDown = (e: React.PointerEvent) => {
     drag.current = { x: e.clientX, dx: 0 };
   };
@@ -137,8 +151,8 @@ export function OwlCarousel({
   return (
     <div
       className={`${className} owl-carousel owl-theme owl-loaded owl-drag`}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      onMouseMove={onMouseMove}
+      onMouseLeave={onLeave}
       onFocus={(e) => e.target.matches(":focus-visible") && setHover(true)}
       onBlur={() => setHover(false)}
     >
