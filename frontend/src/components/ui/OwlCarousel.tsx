@@ -15,6 +15,7 @@ interface Props {
   nav?: boolean;
   dots?: boolean;
   loop?: boolean;
+  /** Tự chuyển sang trang kế sau mỗi N ms; dừng khi rê chuột / focus, khi ngoài màn hình và khi người dùng tắt hiệu ứng động. */
   autoplay?: number;
   autoWidth?: boolean;
   navText?: [React.ReactNode, React.ReactNode];
@@ -44,6 +45,7 @@ export function OwlCarousel({
   const [index, setIndex] = useState(0);
   const [offsets, setOffsets] = useState<number[]>([]);
   const [hover, setHover] = useState(false);
+  const [inView, setInView] = useState(false);
   const drag = useRef<{ x: number; dx: number } | null>(null);
   const [dragDx, setDragDx] = useState(0);
 
@@ -94,10 +96,20 @@ export function OwlCarousel({
   );
 
   useEffect(() => {
-    if (!autoplay || hover || slides.length <= perView) return;
-    const t = setInterval(() => setIndex((i) => (i >= maxIndex ? 0 : i + 1)), autoplay);
-    return () => clearInterval(t);
-  }, [autoplay, hover, maxIndex, perView, slides.length]);
+    const el = outerRef.current;
+    if (!autoplay || !el) return;
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: 0.5 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [autoplay]);
+
+  // `index` trong deps: khách vừa bấm chấm / kéo thì đếm lại từ đầu, không bị nhảy tiếp ngay
+  useEffect(() => {
+    if (!autoplay || hover || !inView || slides.length <= perView) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setTimeout(() => setIndex((i) => (i >= maxIndex ? 0 : Math.min(maxIndex, i + perView))), autoplay);
+    return () => clearTimeout(t);
+  }, [autoplay, hover, inView, index, maxIndex, perView, slides.length]);
 
   const clamped = Math.min(index, maxIndex);
   const translate = autoWidth ? offsets[clamped] ?? 0 : clamped * (itemW + margin);
@@ -127,6 +139,8 @@ export function OwlCarousel({
       className={`${className} owl-carousel owl-theme owl-loaded owl-drag`}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
+      onFocus={(e) => e.target.matches(":focus-visible") && setHover(true)}
+      onBlur={() => setHover(false)}
     >
       <div
         className="owl-stage-outer"
