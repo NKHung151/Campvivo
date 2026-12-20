@@ -4,7 +4,7 @@ import { useState } from "react";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { ChatIcon, PhoneIcon } from "@/components/ui/icons";
 import { useShop } from "@/components/features/shop/ShopProvider";
-import { ZALO_URL } from "@/lib/contact";
+import { MESSENGER_URL, ZALO_URL } from "@/lib/contact";
 import { DEAD } from "@/lib/dead-link";
 
 const MENUS = [
@@ -115,11 +115,13 @@ export function Footer() {
                 </a>
               </p>
             )}
-            <p>
-              <a rel="nofollow noreferrer" href={DEAD} data-dead="">
-                Messenger
-              </a>
-            </p>
+            {MESSENGER_URL && (
+              <p>
+                <a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer">
+                  Messenger
+                </a>
+              </p>
+            )}
           </div>
           <div className="column">
             <label>
