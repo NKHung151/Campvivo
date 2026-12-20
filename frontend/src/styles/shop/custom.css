@@ -1278,3 +1278,50 @@ a.pdp-benefit-item:hover {
 .pg-brand .owl-style-brand .owl-dots .owl-dot span {
   display: none;
 }
+
+/* Đầu trang ở màn hẹp: menu tự xuống dòng thay vì dồn chữ / tràn ngang */
+@media (max-width: 1180px) {
+  .masthead .container {
+    padding: 8px 15px;
+  }
+  .menuMain .container {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    column-gap: 18px;
+    padding: 0 15px;
+  }
+  .menuMain > ul > li > a {
+    padding: 7px 0;
+  }
+}
+@media (max-width: 900px) {
+  .masthead .container {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 20px;
+  }
+  .masthead .searchBox {
+    order: 3;
+    flex: 1 1 100%;
+  }
+}
+@media (max-width: 640px) {
+  .masthead .logo .cv-logo {
+    font-size: 34px;
+  }
+  .masthead .actions {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 0.82rem;
+  }
+  .masthead .actions .action {
+    padding: 6px 0;
+  }
+  .masthead .actions a.action svg {
+    display: none;
+  }
+  .masthead .actions .cv-user-name {
+    max-width: 76px;
+  }
+}

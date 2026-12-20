@@ -63,11 +63,11 @@ export function Header({ menu, initialQuery = "" }: { menu: MenuItem[]; initialQ
                 {user && isStaff ? (
                   // <a>: /admin thuộc root layout khác → tải lại trang để nạp đúng CSS
                   <a className="action" href={landingFor(auth.user!.role)}>
-                    <UserIcon /> {user.name}
+                    <UserIcon /> <span className="cv-user-name" title={user.name}>{user.name}</span>
                   </a>
                 ) : user ? (
                   <Link className="action" href="/account">
-                    <UserIcon /> {user.name}
+                    <UserIcon /> <span className="cv-user-name" title={user.name}>{user.name}</span>
                   </Link>
                 ) : (
                   <a

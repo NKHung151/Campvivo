@@ -1962,7 +1962,8 @@ header {
   display: flex;
   align-items: center;
   border-bottom: 1px solid #dadada;
-  padding: 6px 0;
+  padding: 8px 0;
+  gap: 28px;
 }
 .masthead .logo {
   display: flex;
@@ -1973,7 +1974,8 @@ header {
   height: 80px;
 }
 .masthead .searchBox {
-  flex: auto;
+  flex: 1 1 0;
+  min-width: 0;
   justify-content: flex-end;
   display: flex;
   position: relative;
@@ -1986,8 +1988,7 @@ header {
   -moz-appearance: none;
   -webkit-appearance: none;
   width: 100%;
-  max-width: 480px;
-  padding: 10px 45px 10px 10px;
+  padding: 10px 45px 10px 14px;
 }
 .masthead .searchBox button {
   width: 41px;
@@ -2010,13 +2011,28 @@ header {
 .masthead .actions {
   display: flex;
   align-items: center;
-  padding-left: 6px;
+  gap: 22px;
+  flex: none;
 }
 .masthead .actions .action {
   color: #616161;
   display: flex;
   align-items: center;
-  padding: 12px;
+  padding: 12px 0;
+  white-space: nowrap;
+}
+/* Nút chuông có vùng bấm rộng hơn hình → bù lại cho khoảng cách các mục đều nhau; bảng thông báo vẫn xuống dòng bình thường */
+.masthead .actions .cv-ntf {
+  margin: 0 -8px;
+}
+.masthead .actions .cv-ntf-panel {
+  white-space: normal;
+}
+/* Tên khách dài không được đẩy ô tìm kiếm */
+.masthead .actions .cv-user-name {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .masthead .actions .action:hover {
   text-decoration: underline;
@@ -2037,9 +2053,10 @@ header {
   display: table;
   position: relative;
   transition: none;
-  font-size: 0.96rem;
+  font-size: 0.9rem;
   font-weight: 500;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.4px;
+  white-space: nowrap;
 }
 .menuMain > ul > li:first-child {
   padding-left: 0;
