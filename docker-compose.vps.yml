@@ -1,0 +1,51 @@
+# Phần bổ sung cho VPS: chỉ Caddy mở cổng 80/443, mọi dịch vụ khác ẩn trong mạng Docker.
+#   docker compose -f docker-compose.full.yml -f docker-compose.vps.yml up -d --build
+# Cần SITE_DOMAIN và FULL_DB_PASSWORD trong .env. Hướng dẫn: docs/04-van-hanh/deployment.md
+x-origin: &origin
+  APP_CORS_ALLOWED_ORIGINS: https://${SITE_DOMAIN:?thieu SITE_DOMAIN}
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [web, backend, chatbot]
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/vps/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+
+  db:
+    ports: !reset []
+    environment:
+      POSTGRES_PASSWORD: ${FULL_DB_PASSWORD:?thieu FULL_DB_PASSWORD}
+
+  # VPS gửi email thật; chỉ bật khi cần bằng --profile mailpit
+  mailpit:
+    profiles: [mailpit]
+    ports: !reset []
+
+  backend:
+    ports: !reset []
+    environment:
+      <<: *origin
+      APP_FRONTEND_URL: https://${SITE_DOMAIN}
+      VNP_RETURN_URL: https://${SITE_DOMAIN}/payment/vnpay-return
+
+  chatbot:
+    ports: !reset []
+    environment:
+      <<: *origin
+
+  web:
+    ports: !reset []
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: https://${SITE_DOMAIN}/be/api
+        NEXT_PUBLIC_CHATBOT_API_URL: https://${SITE_DOMAIN}/ai/api
+
+volumes:
+  caddy_data:

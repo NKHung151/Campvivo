@@ -31,3 +31,13 @@ mailpit cho lúc code); hai file dùng container và volume riêng.
 - Dừng: `docker compose -f docker-compose.full.yml down` (giữ dữ liệu). Thêm `-v` sẽ XOÁ database.
 - Image không chứa khoá: `.dockerignore` loại `.env` và `application-dev.yml`.
 - Lên môi trường thật: bỏ `classpath:db/seed` ở `SPRING_FLYWAY_LOCATIONS`, đặt `FULL_DB_PASSWORD`, domain thật cho CORS và `NEXT_PUBLIC_*`.
+
+## VPS (Ubuntu, Docker)
+Thêm `docker-compose.vps.yml` lên trên `docker-compose.full.yml`: chỉ Caddy mở cổng 80/443 và tự lo HTTPS; `/be/*` → backend, `/ai/*` → AI
+service, còn lại → web (`infra/vps/Caddyfile`). Database, backend, AI service không mở cổng ra ngoài.
+
+- `.env` trên VPS thêm: `SITE_DOMAIN`, `FULL_DB_PASSWORD`, `JWT_SECRET` riêng (không dùng lại của máy dev).
+- Chạy / cập nhật: `docker compose -f docker-compose.full.yml -f docker-compose.vps.yml up -d --build`. Build cần khoảng 4 GB RAM.
+- Chưa có tên miền: dùng `<tên>.<IP-thay-chấm-bằng-gạch>.sslip.io`. Đổi tên miền: sửa `SITE_DOMAIN` rồi build lại `web`.
+- IPN VNPay: `https://<SITE_DOMAIN>/be/api/vnpay/ipn`.
+- Đổi mật khẩu mọi tài khoản mẫu trước khi mở cho người ngoài.
