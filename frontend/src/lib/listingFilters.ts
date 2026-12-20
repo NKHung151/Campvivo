@@ -63,7 +63,10 @@ export function readSelected(params: URLSearchParams, products: ProductCard[]): 
   return { price: pick("price"), brand: pick("brand"), sale: pick("sale").slice(0, 1), stock: pick("stock").slice(0, 1) };
 }
 
-/** Các nhóm cần hiện. Nhóm không giúp thu hẹp danh sách (một lựa chọn, hoặc mọi sản phẩm đều thoả) thì ẩn. */
+/**
+ * Các nhóm cần hiện. Khoảng giá, Thương hiệu, Tình trạng luôn có mặt (kể cả chỉ một lựa chọn) để khung giống nhau giữa các
+ * danh mục; riêng "Khuyến mãi" chỉ hiện khi có một phần sản phẩm đang giảm giá.
+ */
 export function buildGroups(products: ProductCard[], selected: Selected, withBrand: boolean): FilterGroup[] {
   const option = (key: FilterGroupKey, value: string, label: string, pool: ProductCard[]): FilterOption => ({
     value,
@@ -80,16 +83,13 @@ export function buildGroups(products: ProductCard[], selected: Selected, withBra
     .sort(([a, x], [b, y]) => Number(a === OTHER_BRAND) - Number(b === OTHER_BRAND) || y - x || a.localeCompare(b, "vi"))
     .map(([name]) => option("brand", name, name, pool.brand));
 
-  const toggle = (key: "sale" | "stock", label: string): FilterOption[] => {
-    const n = products.filter((p) => TESTS[key](p, "1")).length;
-    return n > 0 && n < products.length ? [option(key, "1", label, pool[key])] : [];
-  };
+  const onSale = products.filter((p) => TESTS.sale(p, "1")).length;
 
   const groups: FilterGroup[] = [
-    { key: "price", title: "Khoảng giá", options: price.length > 1 ? price : [] },
-    { key: "brand", title: "Thương hiệu", options: brand.length > 1 ? brand : [] },
-    { key: "sale", title: "Khuyến mãi", options: toggle("sale", "Đang giảm giá") },
-    { key: "stock", title: "Tình trạng", options: toggle("stock", "Còn hàng") },
+    { key: "price", title: "Khoảng giá", options: price },
+    { key: "brand", title: "Thương hiệu", options: brand },
+    { key: "sale", title: "Khuyến mãi", options: onSale > 0 && onSale < products.length ? [option("sale", "1", "Đang giảm giá", pool.sale)] : [] },
+    { key: "stock", title: "Tình trạng", options: products.length ? [option("stock", "1", "Còn hàng", pool.stock)] : [] },
   ];
   return groups.filter((g) => g.options.length > 0);
 }
