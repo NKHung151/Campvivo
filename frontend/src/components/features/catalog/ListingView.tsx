@@ -76,13 +76,21 @@ export function ListingView(props: ListingProps) {
     const q = p.toString();
     return q ? `${rawPath}?${q}` : rawPath;
   };
+  const topRef = useRef<HTMLDivElement>(null);
+  /** Đang ở giữa / cuối danh sách thì về đầu danh sách (kết quả mới ngắn hơn sẽ không để khách kẹt ở chân trang); đang ở trên thì đứng yên. */
+  const backToTop = () => {
+    const el = topRef.current;
+    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" });
+  };
   /** Đổi lọc / sắp xếp: về trang 1 và thay URL tại chỗ (nút quay lại không phải lùi qua từng ô đã tích). */
-  const replace = (change: (p: URLSearchParams) => void) =>
-    window.history.replaceState(null, "", urlWith((p) => {
+  const replace = (change: (p: URLSearchParams) => void) => {
+    const url = urlWith((p) => {
       p.delete("page");
       change(p);
-    }));
-  const topRef = useRef<HTMLDivElement>(null);
+    });
+    window.history.replaceState(null, "", url);
+    backToTop();
+  };
   /** Màn hẹp: cột lọc gập lại sau nút "Bộ lọc". */
   const [showFilters, setShowFilters] = useState(false);
 
@@ -101,7 +109,7 @@ export function ListingView(props: ListingProps) {
   const pageHref = (n: number) => urlWith((p) => (n > 1 ? p.set("page", String(n)) : p.delete("page")));
   const goTo = (n: number) => {
     window.history.pushState(null, "", pageHref(n));
-    topRef.current?.scrollIntoView({ block: "start" });
+    backToTop();
   };
 
   const toggle = (key: FilterGroupKey, value: string) =>
