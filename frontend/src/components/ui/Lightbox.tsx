@@ -1,9 +1,14 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
-/** Replacement for the fancybox overlay campvivo.vn uses for galleries and videos. */
+/**
+ * Replacement for the fancybox overlay campvivo.vn uses for galleries and videos.
+ * Rendered into <body> so a parent stacking context (slider transform, sticky column)
+ * cannot put the product info above the overlay.
+ */
 export function Lightbox({
   onClose,
   children,
@@ -34,7 +39,11 @@ export function Lightbox({
     };
   }, [onClose, images, index, onIndex]);
 
-  return (
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return null;
+
+  return createPortal(
     <div className="cv-lightbox" onClick={onClose}>
       <div onClick={(e) => e.stopPropagation()}>
         {images ? <img src={images[index].src} alt={images[index].alt} /> : children}
@@ -69,6 +78,7 @@ export function Lightbox({
       <button className="lb-close" type="button" onClick={onClose} aria-label="Đóng">
         ×
       </button>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -146,17 +146,22 @@ export function ProductTabs({
     return () => document.removeEventListener("click", onClick);
   }, [go]);
 
+  // Mục không có nội dung (sản phẩm chưa nhập thông số / mô tả) thì không hiện nút — bấm vào sẽ không có chỗ để cuộn tới
+  const hasDescription = description.trim() !== "";
+  const tabs = TABS.filter((t) => (t.id === "tabcontent1" ? hasDescription : t.id === "tabcontent2" ? Boolean(specsHtml) : true));
+  const active = tabs.some((t) => t.id === current) ? current : tabs[0].id;
+
   return (
     <div id="SubProductTabInfo">
       <div className="bgTab" ref={barRef}>
-        {TABS.map((t, i) => (
-          <a key={t.id} id={`tabdetail${i + 1}`} className={`tab${current === t.id ? " current" : ""}`} href={`#${t.id}`}>
+        {tabs.map((t, i) => (
+          <a key={t.id} id={`tabdetail${i + 1}`} className={`tab${active === t.id ? " current" : ""}`} href={`#${t.id}`}>
             {t.label}
             <span className="arrow" />
           </a>
         ))}
       </div>
-      <HtmlPanel id="tabcontent1" className="tabcontent contentview" html={description} />
+      {hasDescription && <HtmlPanel id="tabcontent1" className="tabcontent contentview" html={description} />}
       {specsHtml && <HtmlPanel id="tabcontent2" className="tabcontent" html={specsHtml} />}
       <div id="tabcontent4" className="tabcontent">
         <ReviewSection itemType="PRODUCT" itemId={productId} />

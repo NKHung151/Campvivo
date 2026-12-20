@@ -27,7 +27,14 @@
 `Toast`, `Input`, `Textarea`, `Select`, `Checkbox`, `Pagination`, `Badge`, `Tabs`, `Skeleton`,
 `EmptyState`, `ErrorState`, `PriceTag` (giá gốc + giá sau giảm), `QuantityInput`, `RatingStars`,
 `OtpInput` (6 ô, tách từ popup OTP hiện có), `DataTable` (admin: cột, sắp xếp, phân trang).
-Đã có: `Lightbox`, `Carousel`, `SmartLink`, icons.
+Đã có: `Lightbox`, `OwlCarousel`, `SmartLink`, `Pagination`, icons.
+
+## Danh sách ở cửa hàng
+- Trang để tìm và chọn hàng (danh mục, thương hiệu, combo, khuyến mãi, bài viết): phân trang số bằng `ui/Pagination`;
+  lưới sản phẩm 4 cột, 24 món/trang; lọc / sắp xếp / số trang nằm trên URL.
+- Bộ lọc (`lib/listingFilters.ts`): một khung cho mọi trang — Khoảng giá (7 mức cố định), Thương hiệu (tự gom từ sản phẩm), Khuyến mãi,
+  Tình trạng; kèm số lượng, ẩn lựa chọn không có sản phẩm. Admin không cấu hình bộ lọc.
+- Danh sách theo thời gian (đơn hàng, yêu thích, đánh giá): nút "Xem thêm". Trang tìm kiếm hiện cũng dùng "Xem thêm".
 
 ## Badge trạng thái (thống nhất mọi nơi)
 | Giá trị | Nhãn tiếng Việt | Màu |

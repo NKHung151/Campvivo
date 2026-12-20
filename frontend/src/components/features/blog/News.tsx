@@ -5,7 +5,7 @@ import type { ArticleDetail as ArticleDetailData } from "@/types/api/article";
 import type { LinkItem } from "@/types/shop";
 import { ARTICLE_CATEGORIES, ARTICLE_CATEGORY, KNOWLEDGE_LABEL, articleDate, articleUrl } from "@/lib/articles";
 import { SmartLink } from "@/components/ui/SmartLink";
-import { DEAD } from "@/lib/dead-link";
+import { ArticlePager } from "@/components/features/blog/ArticlePager";
 import { FavoriteButton } from "@/components/features/favorite/FavoriteButton";
 
 /**
@@ -90,43 +90,17 @@ function ArticleNav({ current, latest }: { current: ArticleCategory; latest: Art
   );
 }
 
-function Pager({ pagination, basePath }: { pagination: Pagination; basePath: string }) {
-  const { currentPage: page, totalPages: pages } = pagination;
-  if (pages <= 1) return null;
-  const pageHref = (n: number) => (n === 1 ? basePath : `${basePath}/page/${n}`);
-  return (
-    <div className="SplitPages">
-      {page > 1 && <SmartLink className="prev" title="Trang trước" href={pageHref(page - 1)} />}
-      {Array.from({ length: pages }, (_, i) => i + 1).map((n) =>
-        n === page ? (
-          <a className="current" key={n} aria-current="page">
-            {n}
-          </a>
-        ) : (
-          <SmartLink className="other" href={pageHref(n)} key={n}>
-            {String(n)}
-          </SmartLink>
-        ),
-      )}
-      {page < pages && <SmartLink className="next" title="Trang sau" href={pageHref(page + 1)} />}
-      {page < pages && <SmartLink className="last" title="Trang cuối" href={pageHref(pages)} />}
-    </div>
-  );
-}
-
-/** Trang danh sách một loại bài (phân trang ở server). `intro`: khối giới thiệu riêng (trang Hướng dẫn chọn đồ). */
+/** Trang danh sách một loại bài (phân trang ở server). */
 export function ArticleList({
   category,
   articles,
   pagination,
   latest,
-  intro,
 }: {
   category: ArticleCategory;
   articles: ArticleSummary[];
   pagination: Pagination;
   latest: ArticleSummary[];
-  intro?: React.ReactNode;
 }) {
   const meta = ARTICLE_CATEGORY[category];
   return (
@@ -138,7 +112,6 @@ export function ArticleList({
           { name: meta.label, href: meta.path },
         ]}
       />
-      {intro}
       <div className="container">
         <div className="tour_heading_1">
           <h1>{meta.label}</h1> <span>({pagination.totalItems.toLocaleString("vi-VN")} bài viết)</span>
@@ -155,7 +128,7 @@ export function ArticleList({
             ) : (
               <p className="cv-empty">Chưa có bài viết nào trong mục này.</p>
             )}
-            <Pager pagination={pagination} basePath={meta.path} />
+            <ArticlePager pagination={pagination} basePath={meta.path} />
           </div>
         </div>
       </div>
@@ -197,20 +170,6 @@ export function ArticleDetail({
           {a.summary && <p className="cv-article-summary">{a.summary}</p>}
           {a.thumbnailUrl && <img className="cv-article-cover" src={a.thumbnailUrl} alt={a.title} />}
           <div className="contentview TextSize" dangerouslySetInnerHTML={{ __html: a.content }} />
-          <div id="CommonAddthisNewsDetail">
-            <span>Chia sẻ bài viết:</span>
-            <a rel="noreferrer" href={DEAD} data-dead="" className="share_bt facebook">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M14 9V7c0-.8.5-1 1-1h2V3h-3c-2.8 0-4 1.9-4 4v2H8v3h2v9h4v-9h3l.5-3H14z" />
-              </svg>
-            </a>
-            <a rel="noreferrer" href={DEAD} data-dead="" className="share_bt twitter">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M18 3h3l-7 8 8 10h-6l-5-6-5 6H3l7-8L2 3h6l4 5z" />
-              </svg>
-            </a>
-            <div className="cb" />
-          </div>
           {related.length > 0 && (
             <div id="SubNewsOtherItems">
               <div className="head">Bài cùng mục {meta.label}</div>

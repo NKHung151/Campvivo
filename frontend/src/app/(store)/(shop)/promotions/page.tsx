@@ -16,14 +16,10 @@ export default async function PromotionsPage() {
         intro={null}
         sideTitle="Chương trình đang diễn ra"
         sideCats={page.sideCats}
-        subCats={[]}
-        filters={page.filters}
         guide={null}
         products={page.products}
         bottomHtml={null}
-        priceFilter
-        pageSize={24}
-        hideSaleFilter
+        brandFilter
         emptyText={page.products.length ? undefined : "Hiện chưa có sản phẩm nào đang giảm giá. Quay lại sau nhé!"}
       />
     </Shell>

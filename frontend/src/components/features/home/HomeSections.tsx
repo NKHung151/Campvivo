@@ -145,7 +145,7 @@ export function ProductGroups({ groups }: { groups: HomeData["groups"] }) {
               Xem tất cả »
             </SmartLink>
           </div>
-          <OwlCarousel items={5} margin={15} responsive={{ 0: 2, 768: 3, 1024: 5 }}>
+          <OwlCarousel items={5} margin={15} autoplay={4000} responsive={{ 0: 2, 768: 3, 1024: 5 }}>
             {g.items.map((p) => (
               <HomeCard key={p.slug} p={p} />
             ))}

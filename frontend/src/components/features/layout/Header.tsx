@@ -11,6 +11,13 @@ import { CartIcon, ChatIcon, UserIcon } from "@/components/ui/icons";
 import { SearchBox } from "@/components/features/layout/SearchBox";
 import { NotificationBell } from "@/components/features/notification/NotificationBell";
 
+/** Số cột menu theo số nhóm để hàng cuối không trống nhiều: 1–3 → bấy nhiêu cột; 5, 9, 10 → 5 cột; 6 → 3 cột; còn lại 4. */
+function menuColumns(groups: number): number {
+  if (groups <= 3) return groups;
+  if (groups === 6) return 3;
+  return [5, 9, 10].includes(groups) ? 5 : 4;
+}
+
 export function Header({ menu, initialQuery = "" }: { menu: MenuItem[]; initialQuery?: string }) {
   const { cartCount, user, ready, openLogin } = useShop();
   const auth = useAuth();
@@ -56,11 +63,11 @@ export function Header({ menu, initialQuery = "" }: { menu: MenuItem[]; initialQ
                 {user && isStaff ? (
                   // <a>: /admin thuộc root layout khác → tải lại trang để nạp đúng CSS
                   <a className="action" href={landingFor(auth.user!.role)}>
-                    <UserIcon /> {user.name}
+                    <UserIcon /> <span className="cv-user-name" title={user.name}>{user.name}</span>
                   </a>
                 ) : user ? (
                   <Link className="action" href="/account">
-                    <UserIcon /> {user.name}
+                    <UserIcon /> <span className="cv-user-name" title={user.name}>{user.name}</span>
                   </Link>
                 ) : (
                   <a
@@ -122,11 +129,12 @@ export function Header({ menu, initialQuery = "" }: { menu: MenuItem[]; initialQ
                 <div className="submenumain">
                   <div
                     className={
-                      // Menu danh mục (D-38): không banner phải, sản phẩm bán chạy kèm ảnh → lưới 4 cột chiếm hết chiều ngang
+                      // Menu danh mục (D-38): không banner phải, sản phẩm bán chạy kèm ảnh → lưới chiếm hết chiều ngang, số cột theo số nhóm
                       m.groups.some((g) => g.links.some((l) => l.img))
-                        ? `leftmenu leftmenu-grid${m.rightHtml ? "" : " leftmenu-full"}`
-                        : "leftmenu"
+                        ? `leftmenu leftmenu-grid${m.rightHtml ? "" : " leftmenu-full"}${m.groups.length <= 2 ? " leftmenu-wide" : ""}`
+                        : `leftmenu${m.rightHtml ? "" : " leftmenu-full"}`
                     }
+                    style={{ "--menu-cols": menuColumns(m.groups.length) } as React.CSSProperties}
                   >
                     {m.groups.map((g) => (
                       <div className="cate" key={g.href + g.name}>

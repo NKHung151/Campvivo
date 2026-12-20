@@ -4,6 +4,7 @@ import { useState } from "react";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { ChatIcon, PhoneIcon } from "@/components/ui/icons";
 import { useShop } from "@/components/features/shop/ShopProvider";
+import { MESSENGER_URL, ZALO_URL } from "@/lib/contact";
 import { DEAD } from "@/lib/dead-link";
 
 const MENUS = [
@@ -42,15 +43,6 @@ const MENUS = [
       { name: "Thông tin tuyển dụng", href: "/pages/co-hoi-viec-lam-tai-campvivo-vn" },
     ],
   },
-];
-
-const SOCIAL = [
-  { title: "Facebook", href: DEAD, icon: "icon-facebook.svg" },
-  { title: "TikTok", href: DEAD, icon: "icon-tiktok.svg" },
-  { title: "LinkedIn", href: DEAD, icon: "icon-linkedin.svg" },
-  { title: "X Social Networks", href: DEAD, icon: "icon-twitter.svg" },
-  { title: "Youtube channel", href: DEAD, icon: "icon-youtube.svg" },
-  { title: "Instagram", href: DEAD, icon: "icon-instagram.svg" },
 ];
 
 export function Footer() {
@@ -116,16 +108,20 @@ export function Footer() {
             <label>
               <ChatIcon /> Live chat
             </label>
-            <p>
-              <a rel="nofollow noreferrer" href={DEAD} data-dead="">
-                Zalo Campvivo
-              </a>
-            </p>
-            <p>
-              <a rel="nofollow noreferrer" href={DEAD} data-dead="">
-                Messenger
-              </a>
-            </p>
+            {ZALO_URL && (
+              <p>
+                <a href={ZALO_URL} target="_blank" rel="noopener noreferrer">
+                  Zalo Campvivo
+                </a>
+              </p>
+            )}
+            {MESSENGER_URL && (
+              <p>
+                <a href={MESSENGER_URL} target="_blank" rel="noopener noreferrer">
+                  Messenger
+                </a>
+              </p>
+            )}
           </div>
           <div className="column">
             <label>
@@ -141,20 +137,10 @@ export function Footer() {
           </div>
         </div>
         <div className="block3">
-          <div className="social">
-            {SOCIAL.map((s) => (
-              <a key={s.title} title={s.title} href={DEAD} data-dead="" rel="nofollow noreferrer">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/assets/css/icon/${s.icon}`} width={28} height={28} loading="lazy" alt={s.title} />
-              </a>
-            ))}
-          </div>
           <p className="copyright">
             Copyright © 2026 CAMPVIVO. All rights reserved.
           </p>
-          {/* TODO: thông tin pháp lý thật của Campvivo (tên công ty, địa chỉ, ĐKKD) khi có. */}
           <p className="company">Campvivo — Đồ án tốt nghiệp</p>
-          <p className="desc">Thông tin doanh nghiệp, địa chỉ và số ĐKKD sẽ cập nhật khi có.</p>
         </div>
       </div>
     </footer>

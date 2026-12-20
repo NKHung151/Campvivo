@@ -37,7 +37,7 @@ function LoadError({ category }: { category: ArticleCategory }) {
   );
 }
 
-export async function ArticleListPage({ category, page, intro }: { category: ArticleCategory; page: number; intro?: React.ReactNode }) {
+export async function ArticleListPage({ category, page }: { category: ArticleCategory; page: number }) {
   let res;
   try {
     res = await listArticles({ category, page, limit: ARTICLES_PER_PAGE });
@@ -49,7 +49,7 @@ export async function ArticleListPage({ category, page, intro }: { category: Art
   if (page > 1 && page > res.pagination.totalPages) notFound();
   return (
     <Shell page={shellPage(category)}>
-      <ArticleList category={category} articles={res.data} pagination={res.pagination} latest={latest} intro={intro} />
+      <ArticleList category={category} articles={res.data} pagination={res.pagination} latest={latest} />
     </Shell>
   );
 }

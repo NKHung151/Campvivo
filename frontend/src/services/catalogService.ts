@@ -209,7 +209,7 @@ async function knowledgeMenu(): Promise<MenuItem[]> {
 }
 
 /**
- * Một lần gọi "bán chạy theo danh mục" dùng chung cho menu (3 món), ảnh danh mục (món đầu) và các dải sản phẩm (6 món):
+ * Một lần gọi "bán chạy theo danh mục" dùng chung cho menu (3 hoặc 6 món), ảnh danh mục (món đầu) và các dải sản phẩm (6 món):
  * cùng tham số nên React cache() chỉ gọi API một lần mỗi lượt dựng trang.
  */
 const BEST_PER_CATEGORY = 6;
@@ -219,7 +219,7 @@ const MENU_BRANDS = 15;
 
 /**
  * Menu chính, toàn bộ từ DB, gọi API SONG SONG:
- * - danh mục cấp 1 → nhóm cấp 2 (D-38), dưới mỗi nhóm 3 sản phẩm bán chạy kèm ảnh nhỏ;
+ * - danh mục cấp 1 → nhóm cấp 2 (D-38), dưới mỗi nhóm 3 sản phẩm bán chạy kèm ảnh nhỏ (6 nếu chỉ có 1–2 nhóm);
  * - Combo (nhóm theo danh mục cấp 1); Kiến thức (bài viết); Thương hiệu (hãng có nhiều sản phẩm nhất); Khuyến mãi.
  */
 export const getMenu = cache(async (): Promise<MenuItem[]> => {
@@ -230,14 +230,15 @@ export const getMenu = cache(async (): Promise<MenuItem[]> => {
     knowledgeMenu(),
     getBrandList().catch(() => [] as ApiBrand[]),
   ]);
-  const topByCategory = new Map(bestSellers.map((b) => [b.categoryId, b.items.slice(0, 3)]));
+  const topByCategory = new Map(bestSellers.map((b) => [b.categoryId, b.items]));
   const categoryMenu: MenuItem[] = tree.map((root) => ({
     ...catLink(root),
     special: false,
     rightHtml: null,
     groups: root.children.map((g) => ({
       ...catLink(g),
-      links: (topByCategory.get(g.id) ?? []).map((p) => ({ name: p.name, href: productHref(p.slug), img: p.primaryImageUrl ?? undefined })),
+      // Ít danh mục con (Xe đạp): mỗi nhóm rộng nửa menu nên hiện gấp đôi sản phẩm cho kín chỗ
+      links: (topByCategory.get(g.id) ?? []).slice(0, root.children.length <= 2 ? BEST_PER_CATEGORY : 3).map((p) => ({ name: p.name, href: productHref(p.slug), img: p.primaryImageUrl ?? undefined })),
       more: [],
     })),
   }));
@@ -248,10 +249,12 @@ export const getMenu = cache(async (): Promise<MenuItem[]> => {
           href: "/combos",
           special: false,
           rightHtml: null,
-          groups: comboGroups(combos).map(({ category, items }) => {
-            const links = items.map((c) => ({ name: c.name, href: comboHref(c.slug) }));
-            return { ...comboCategoryLink(category), links: links.slice(0, 3), more: links.slice(3) };
-          }),
+          // Cùng kiểu với menu danh mục: 3 combo kèm ảnh mỗi nhóm; còn lại xem ở trang combo của nhóm (bấm tên nhóm)
+          groups: comboGroups(combos, tree).map(({ category, items }) => ({
+            ...comboCategoryLink(category),
+            links: items.slice(0, 3).map((c) => ({ name: c.name, href: comboHref(c.slug), img: c.primaryImageUrl ?? undefined })),
+            more: [],
+          })),
         },
       ]
     : [];
@@ -280,15 +283,16 @@ type ComboCategory = ComboSummary["category"];
 
 const comboCategoryLink = (c: ComboCategory): LinkItem => ({ name: c.name, href: `/combos?category=${c.slug}` });
 
-/** Combo nhóm theo danh mục cấp 1, giữ thứ tự xuất hiện. */
-function comboGroups(combos: ComboSummary[]): { category: ComboCategory; items: ComboSummary[] }[] {
+/** Combo nhóm theo danh mục cấp 1, xếp theo thứ tự danh mục trên menu. */
+function comboGroups(combos: ComboSummary[], tree: CategoryNode[]): { category: ComboCategory; items: ComboSummary[] }[] {
   const groups = new Map<number, { category: ComboCategory; items: ComboSummary[] }>();
   for (const c of combos) {
     const g = groups.get(c.category.id) ?? { category: c.category, items: [] };
     g.items.push(c);
     groups.set(c.category.id, g);
   }
-  return Array.from(groups.values());
+  const order = new Map(tree.map((c, i) => [c.id, i]));
+  return Array.from(groups.values()).sort((a, b) => (order.get(a.category.id) ?? tree.length) - (order.get(b.category.id) ?? tree.length));
 }
 
 
@@ -297,8 +301,8 @@ export const getComboListing = cache(
   async (
     categorySlug?: string
   ): Promise<{ title: string; breadcrumbs: LinkItem[]; sideCats: LinkItem[]; products: ProductCard[] } | null> => {
-    const all = await listAllCombos();
-    const groups = comboGroups(all);
+    const [all, tree] = await Promise.all([listAllCombos(), getCategoryTree().catch(() => [] as CategoryNode[])]);
+    const groups = comboGroups(all, tree);
     const current = categorySlug ? groups.find((g) => g.category.slug === categorySlug) : undefined;
     if (categorySlug && !current) return null;
     const breadcrumbs: LinkItem[] = [{ name: "Combo", href: "/combos" }];
@@ -329,8 +333,8 @@ function imageOf(node: CategoryNode, images: Map<number, string>): string | null
 }
 
 /**
- * Trang danh mục (chỉ danh mục có trong DB, slug khác → 404): tên, đường dẫn, danh mục con, sản phẩm; bộ lọc
- * thương hiệu theo hãng có trong danh mục; ảnh danh mục con = ảnh sản phẩm bán chạy.
+ * Trang danh mục (chỉ danh mục có trong DB, slug khác → 404): tên, đường dẫn, danh mục con (khối bên trái), sản phẩm; bộ lọc
+ * thương hiệu theo hãng có trong danh mục.
  */
 export const getCategoryPage = cache(
   async (
@@ -344,12 +348,9 @@ export const getCategoryPage = cache(
     const hit = findWithAncestors(await getCategoryTree(), slug);
     if (!hit) return null;
     const { node, ancestors } = hit;
-    const [items, images] = await Promise.all([listAllProducts({ category: slug }), categoryImages()]);
+    const items = await listAllProducts({ category: slug });
     const children = node.children.map(catLink);
     const parent = ancestors[ancestors.length - 1];
-    const brands = Array.from(new Set(items.map((p) => p.brand).filter((b): b is string => Boolean(b)))).sort((a, b) =>
-      a.localeCompare(b, "vi")
-    );
     const category: Listing = {
       slug,
       kind: "listing",
@@ -358,10 +359,6 @@ export const getCategoryPage = cache(
       breadcrumbs: [{ name: "Sản phẩm", href: "/products" }, ...ancestors.map(catLink)],
       // Nhóm cấp 1: các danh mục con. Danh mục con: đủ các danh mục cùng nhóm (gồm chính nó — tô đậm ở ListingView)
       sideCats: children.length ? children : (parent?.children ?? []).map(catLink),
-      subCats: node.children
-        .map((c) => ({ ...catLink(c), img: imageOf(c, images) }))
-        .filter((c): c is LinkItem & { img: string } => Boolean(c.img)),
-      filters: brands.length ? [{ title: "Thương hiệu", options: brands }] : [],
       guide: null,
       products: [],
       bottomHtml: null,
@@ -443,8 +440,6 @@ export const getBrandPage = cache(
         ...(current ? [{ name: db.name, href }] : []),
       ],
       sideCats: cats.length > 1 ? [{ name: `Tất cả sản phẩm ${db.name}`, href }, ...cats.map((c) => ({ name: c.name, href: `${href}?category=${c.slug}` }))] : [],
-      subCats: [],
-      filters: [],
       guide: null,
       products: [],
       bottomHtml: null,
@@ -538,12 +533,8 @@ export async function getHomeData() {
  */
 export async function getPromotionsListing() {
   const [items, campaigns] = await Promise.all([listAllProducts({ onSale: true }), listCampaigns()]);
-  const brands = Array.from(new Set(items.map((p) => p.brand).filter((b): b is string => Boolean(b)))).sort((a, b) =>
-    a.localeCompare(b, "vi")
-  );
   return {
     sideCats: campaigns.map((c) => ({ name: c.name, href: `/promotions/${c.slug}` })),
-    filters: brands.length > 1 ? [{ title: "Thương hiệu", options: brands }] : [],
     products: items.map(toCard),
   };
 }
