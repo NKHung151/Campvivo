@@ -5,7 +5,6 @@ import type { ArticleDetail as ArticleDetailData } from "@/types/api/article";
 import type { LinkItem } from "@/types/shop";
 import { ARTICLE_CATEGORIES, ARTICLE_CATEGORY, KNOWLEDGE_LABEL, articleDate, articleUrl } from "@/lib/articles";
 import { SmartLink } from "@/components/ui/SmartLink";
-import { DEAD } from "@/lib/dead-link";
 import { ArticlePager } from "@/components/features/blog/ArticlePager";
 import { FavoriteButton } from "@/components/features/favorite/FavoriteButton";
 
@@ -171,20 +170,6 @@ export function ArticleDetail({
           {a.summary && <p className="cv-article-summary">{a.summary}</p>}
           {a.thumbnailUrl && <img className="cv-article-cover" src={a.thumbnailUrl} alt={a.title} />}
           <div className="contentview TextSize" dangerouslySetInnerHTML={{ __html: a.content }} />
-          <div id="CommonAddthisNewsDetail">
-            <span>Chia sẻ bài viết:</span>
-            <a rel="noreferrer" href={DEAD} data-dead="" className="share_bt facebook">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M14 9V7c0-.8.5-1 1-1h2V3h-3c-2.8 0-4 1.9-4 4v2H8v3h2v9h4v-9h3l.5-3H14z" />
-              </svg>
-            </a>
-            <a rel="noreferrer" href={DEAD} data-dead="" className="share_bt twitter">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M18 3h3l-7 8 8 10h-6l-5-6-5 6H3l7-8L2 3h6l4 5z" />
-              </svg>
-            </a>
-            <div className="cb" />
-          </div>
           {related.length > 0 && (
             <div id="SubNewsOtherItems">
               <div className="head">Bài cùng mục {meta.label}</div>
