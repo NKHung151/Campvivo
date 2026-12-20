@@ -15,3 +15,19 @@
 - Reverse proxy phải hỗ trợ WebSocket (upgrade header) cho `/ws`.
 - Quy trình deploy: tự động qua CI khi merge vào `main`, hay deploy thủ công.
 - Domain/URL demo dùng khi báo cáo đồ án. Không seed tài khoản mẫu dev ở môi trường demo công khai.
+
+## Chạy cả hệ thống bằng Docker (máy local / demo)
+`docker-compose.full.yml` đóng gói web, backend, AI service, database và hộp thư giả. Không đổi `docker-compose.yml` (chỉ database +
+mailpit cho lúc code); hai file dùng container và volume riêng.
+
+1. Có file `.env` ở gốc repo (mẫu `.env.example`), tối thiểu `JWT_SECRET` (≥ 32 ký tự); chatbot cần `OPENAI_API_KEY`.
+2. `docker compose -f docker-compose.full.yml up -d --build` — lần đầu vài phút; Docker cần khoảng 4 GB RAM lúc build, ~1,5 GB lúc chạy.
+3. Mở http://localhost:3000. Backend 8080, AI service 8090, email http://localhost:8025, database 127.0.0.1:5434.
+4. Database mới đã có sản phẩm / combo mẫu nhưng chưa có tài khoản: tạo theo mục tài khoản ở `local-development.md`, chạy SQL bằng
+   `docker compose -f docker-compose.full.yml exec -T db psql -U campvivo -d campvivo`.
+
+- Trùng cổng: đặt `WEB_PORT`, `BACKEND_PORT`, `CHATBOT_PORT`, `FULL_DB_PORT`, `MAILPIT_PORT` trong `.env`. Đổi cổng backend / AI service, hoặc
+  `NEXT_PUBLIC_ZALO_PHONE` / `NEXT_PUBLIC_MESSENGER_ID`, phải build lại `web` vì các giá trị này ghi cứng lúc build.
+- Dừng: `docker compose -f docker-compose.full.yml down` (giữ dữ liệu). Thêm `-v` sẽ XOÁ database.
+- Image không chứa khoá: `.dockerignore` loại `.env` và `application-dev.yml`.
+- Lên môi trường thật: bỏ `classpath:db/seed` ở `SPRING_FLYWAY_LOCATIONS`, đặt `FULL_DB_PASSWORD`, domain thật cho CORS và `NEXT_PUBLIC_*`.

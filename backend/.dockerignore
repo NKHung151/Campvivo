@@ -1,0 +1,6 @@
+target
+.mvn
+*.log
+.env*
+# Khoá thật của từng máy — không được lọt vào image
+**/application-dev.yml
