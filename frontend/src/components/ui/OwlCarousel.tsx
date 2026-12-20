@@ -102,7 +102,8 @@ export function OwlCarousel({
   const clamped = Math.min(index, maxIndex);
   const translate = autoWidth ? offsets[clamped] ?? 0 : clamped * (itemW + margin);
   const stageW = autoWidth ? undefined : slides.length * (itemW + margin);
-  const activePage = autoWidth ? clamped : Math.min(pages - 1, Math.round(clamped / perView));
+  // Trang cuối thường thiếu hàng nên dải dừng sớm hơn (12 món, 5 món/trang: dừng ở món thứ 8) — chạm cuối là trang cuối.
+  const activePage = autoWidth ? clamped : clamped >= maxIndex ? pages - 1 : Math.min(pages - 2, Math.round(clamped / perView));
 
   const onPointerDown = (e: React.PointerEvent) => {
     drag.current = { x: e.clientX, dx: 0 };
