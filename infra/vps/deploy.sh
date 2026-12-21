@@ -15,9 +15,10 @@ main() {
   exec 9>/run/campvivo-deploy.lock
   flock -n 9 || { echo "Đang có một lần deploy khác chạy"; exit 1; }
 
-  local new
-  new=$(mktemp -d /opt/campvivo-new.XXXXXX)
-  trap 'rm -rf "$new"' EXIT
+  # Biến toàn cục: trap EXIT chạy sau khi main đã kết thúc, không còn thấy biến local
+  NEW_DIR=$(mktemp -d /opt/campvivo-new.XXXXXX)
+  trap 'rm -rf "${NEW_DIR:-}"' EXIT
+  local new=$NEW_DIR
   tar -x -C "$new"
   [ -f "$new/docker-compose.full.yml" ] || { echo "Mã nguồn gửi lên không đầy đủ"; exit 1; }
 
@@ -64,6 +65,7 @@ main() {
   if check_health; then
     echo "$sha" > "$app/.deployed"
     docker image prune -f >/dev/null
+    docker builder prune -f --filter until=168h >/dev/null
     echo "== Xong: $sha"
   else
     echo "== Bản mới lỗi, quay về bản trước"
