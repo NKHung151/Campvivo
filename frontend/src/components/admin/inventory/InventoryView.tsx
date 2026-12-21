@@ -542,6 +542,8 @@ function AdjustModal({ target: item, mode, onClose, onDone }: { target: StockTar
     const v = await form.validateFields();
     if (change === 0) {
       message.info("Số lượng không đổi — không có gì để lưu.");
+      // Số đếm khớp số lúc tải trang; tồn thật có thể đã đổi → tải lại để nhân viên đối chiếu
+      if (mode === "ADJUST") onDone();
       return;
     }
     setSaving(true);
@@ -553,11 +555,15 @@ function AdjustModal({ target: item, mode, onClose, onDone }: { target: StockTar
         reason: mode === "ALLOCATE" ? "EXPORT" : mode,
         note: v.note?.trim() || null,
         allocateSold: mode === "ALLOCATE" || undefined,
+        // Kiểm kê gửi chênh lệch so với số đang hiển thị → server từ chối nếu tồn đã đổi
+        expectedStock: mode === "ADJUST" ? item.stockQuantity : undefined,
       });
       message.success(`Đã cập nhật "${item.name}": tồn kho ${item.stockQuantity} → ${log.stockAfter}.`);
       onDone();
     } catch (e) {
       message.error(e instanceof ApiError && e.message ? e.message : getErrorMessage(e));
+      // Kiểm kê bị từ chối: số trong hộp thoại đã cũ → đóng và tải lại bảng
+      if (mode === "ADJUST" && e instanceof ApiError && e.errorCode === "INVALID_STOCK_ADJUSTMENT") onDone();
     } finally {
       setSaving(false);
     }

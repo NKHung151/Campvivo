@@ -13,6 +13,7 @@ import vn.campvivo.inventory.InventoryReason;
  * nhận) — cần variantId, reason EXPORT, số âm.
  * `changeQuantity`: dương = nhập, âm = xuất. IMPORT phải dương, EXPORT phải âm, ADJUST tuỳ dấu; RETURN không chọn tay.
  * Combo chỉ được giảm (D-36). Ràng buộc chéo kiểm tra ở AdminInventoryService.
+ * `expectedStock` (tuỳ chọn): tồn mà người gửi đang thấy khi tính `changeQuantity` (kiểm kê). Tồn thật đã khác → từ chối.
  */
 public record AdjustmentRequest(
         Long productId,
@@ -30,6 +31,13 @@ public record AdjustmentRequest(
         @Size(max = 500, message = "Ghi chú tối đa 500 ký tự.")
         String note,
 
-        Boolean allocateSold
+        Boolean allocateSold,
+
+        Integer expectedStock
 ) {
+
+    public AdjustmentRequest(Long productId, Long variantId, Long comboId, Integer changeQuantity,
+                             InventoryReason reason, String note, Boolean allocateSold) {
+        this(productId, variantId, comboId, changeQuantity, reason, note, allocateSold, null);
+    }
 }

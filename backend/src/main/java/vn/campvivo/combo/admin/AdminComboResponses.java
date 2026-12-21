@@ -59,7 +59,7 @@ public final class AdminComboResponses {
         static Item from(ComboItem i, String imageUrl) {
             Product p = i.getProduct();
             ProductVariant v = i.getVariant();
-            return new Item(p.getId(), p.getName(), p.getSlug(), imageUrl, p.getPrice(), p.isActive(), v.getId(),
+            return new Item(p.getId(), p.getName(), p.getSlug(), imageUrl, p.getSalePrice(), p.isActive(), v.getId(),
                     v.getTitle(), v.isActive(), v.getAvailableQuantity(), i.getQuantity());
         }
     }

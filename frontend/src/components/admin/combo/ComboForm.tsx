@@ -425,7 +425,7 @@ function ComboItemsField({ value = [], onChange, locked }: { value?: ItemRow[]; 
         name: p.name,
         slug: p.slug,
         imageUrl: p.primaryImageUrl,
-        price: p.price,
+        price: p.salePrice,
         active: p.isActive,
         available: p.availableQuantity,
         quantity: 1,
@@ -548,7 +548,7 @@ function ComboItemsField({ value = [], onChange, locked }: { value?: ItemRow[]; 
                   <div className="cv-combo-opt-name">{p.name}</div>
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                     {p.brand ? `${p.brand} · ` : ""}
-                    {vnd(p.price, " ₫")} · kho {p.availableQuantity}
+                    {vnd(p.salePrice, " ₫")} · kho {p.availableQuantity}
                     {p.variantCount > 1 ? ` · ${p.variantCount} biến thể` : ""}
                   </Typography.Text>
                 </div>

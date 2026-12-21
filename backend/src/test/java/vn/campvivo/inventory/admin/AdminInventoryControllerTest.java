@@ -3,6 +3,7 @@ package vn.campvivo.inventory.admin;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.Filter;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,6 +61,15 @@ class AdminInventoryControllerTest {
     private long stove;
     private long lamp;
     private long combo;
+
+    /**
+     * Dọn nhật ký kho sau mỗi test: các test khác (vd. ReturnFlowIntegrationTest) chỉ
+     * DELETE FROM products mà không xoá inventory_logs, nên log còn sót lại sẽ vướng FK.
+     */
+    @AfterEach
+    void cleanUpLogs() {
+        jdbc.update("DELETE FROM inventory_logs");
+    }
 
     @BeforeEach
     void setUp() {
@@ -159,6 +169,39 @@ class AdminInventoryControllerTest {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("INVALID_STOCK_ADJUSTMENT"));
         assertThat(stock("products", stove)).isEqualTo(3);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM inventory_logs", Long.class)).isZero();
+    }
+
+    @Test
+    void stocktakeIsRejectedWhenStockChangedSinceItWasShown() throws Exception {
+        // Nhân viên thấy 50, đếm được 47 → gửi -3 kèm expectedStock 50: khớp → nhận
+        adjust(Map.of("productId", tent, "changeQuantity", -3, "reason", "ADJUST", "expectedStock", 50))
+                .andExpect(status().isCreated());
+        assertThat(stock("products", tent)).isEqualTo(47);
+
+        // Trong lúc đó có người nhập thêm 5 (47 → 52); hộp thoại cũ vẫn tưởng tồn là 47 → từ chối, không đổi kho, không ghi log
+        adjust(Map.of("productId", tent, "changeQuantity", 5, "reason", "IMPORT")).andExpect(status().isCreated());
+        Integer logsBefore = jdbc.queryForObject("SELECT COUNT(*) FROM inventory_logs", Integer.class);
+        adjust(Map.of("productId", tent, "changeQuantity", -2, "reason", "ADJUST", "expectedStock", 47))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_STOCK_ADJUSTMENT"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("47 thành 52")));
+        assertThat(stock("products", tent)).isEqualTo(52);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inventory_logs", Integer.class)).isEqualTo(logsBefore);
+
+        // Không gửi expectedStock (nhập / xuất thường) → không kiểm tra, như trước
+        adjust(Map.of("productId", tent, "changeQuantity", -2, "reason", "ADJUST")).andExpect(status().isCreated());
+        assertThat(stock("products", tent)).isEqualTo(50);
+    }
+
+    @Test
+    void comboStocktakeIsRejectedWhenStockChanged() throws Exception {
+        // Combo đang có 2 bộ; hộp thoại cũ tưởng còn 3 → từ chối
+        adjust(Map.of("comboId", combo, "changeQuantity", -1, "reason", "EXPORT", "expectedStock", 3))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("INVALID_STOCK_ADJUSTMENT"));
+        assertThat(stock("product_combos", combo)).isEqualTo(2);
+        adjust(Map.of("comboId", combo, "changeQuantity", -1, "reason", "EXPORT", "expectedStock", 2))
+                .andExpect(status().isCreated());
+        assertThat(stock("product_combos", combo)).isEqualTo(1);
     }
 
     @Test

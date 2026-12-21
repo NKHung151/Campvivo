@@ -494,7 +494,7 @@ Hành vi đã hiện thực (N3-08):
 | POST | `/admin/combos/{id}/pack` | Staff | `{sets: 1..999}` → `AdminComboDetail`. Trừ `sets × quantity` ở kho biến thể của từng dòng, cộng `sets` vào kho combo (D-22); ghi nhật ký kho cho combo (IMPORT) và từng sản phẩm (EXPORT) (D-36). Thiếu → 409 `OUT_OF_STOCK` (`details.shortages`) |
 | POST | `/admin/combos/{id}/unpack` | Staff | `{sets}` → `AdminComboDetail`. Trả hàng về kho sản phẩm, ghi nhật ký (combo EXPORT, sản phẩm IMPORT); `sets` > số bộ khả dụng → `INVALID_STOCK_ADJUSTMENT` |
 | GET | `/admin/inventory` | Staff | `?type=PRODUCT\|COMBO` (mặc định PRODUCT) `&q&lowStock=true&sort&page&limit` → `[InventoryItem]`. `sort`: `AVAILABLE_ASC` (mặc định, ít hàng khả dụng nhất lên đầu) \| `AVAILABLE_DESC` \| `NAME_ASC` \| `UPDATED_DESC`. `q` tìm như danh sách sản phẩm (không dấu). `lowStock`: khả dụng ≤ `app.inventory.low-stock-threshold` (gồm hết hàng) |
-| POST | `/admin/inventory/adjustments` | Staff | `AdjustmentRequest` → 201 `InventoryLogEntry`. Đúng một trong variantId/comboId (productId thay variantId khi sản phẩm chỉ có 1 biến thể — D-37); IMPORT phải dương, EXPORT phải âm, ADJUST khác 0, RETURN không chọn tay (400 `fieldErrors`). Combo chỉ được giảm (D-36) và mọi điều chỉnh không được làm `stock < reserved` → `INVALID_STOCK_ADJUSTMENT` |
+| POST | `/admin/inventory/adjustments` | Staff | `AdjustmentRequest` → 201 `InventoryLogEntry`. Đúng một trong variantId/comboId (productId thay variantId khi sản phẩm chỉ có 1 biến thể — D-37); IMPORT phải dương, EXPORT phải âm, ADJUST khác 0, RETURN không chọn tay (400 `fieldErrors`). Combo chỉ được giảm (D-36) và mọi điều chỉnh không được làm `stock < reserved` → `INVALID_STOCK_ADJUSTMENT`. Có `expectedStock` mà tồn (biến thể / combo) đã khác → `INVALID_STOCK_ADJUSTMENT` (kiểm kê không tính trên số cũ) |
 | GET | `/admin/inventory/logs` | Staff | `?productId&comboId&type=PRODUCT\|COMBO&reason&from&to&page&limit` → `[InventoryLogEntry]`, mới nhất trước. `from`/`to`: `YYYY-MM-DD` giờ Việt Nam, gồm cả hai đầu |
 | GET | `/admin/orders` | Staff | `?status&paymentMethod&q&from&to&page&limit` (limit mặc định 20) → `[AdminOrderSummary]`, mới nhất trước. `q`: mã đơn, SĐT người nhận, email/họ tên khách; `from`/`to` `yyyy-MM-dd` theo giờ VN (gồm cả ngày `to`) |
 | GET | `/admin/orders/{id}` | Staff | → `AdminOrderDetail` (`OrderDetail` + khách + `allowedStatuses` + `canCreateShipment`) |
@@ -613,6 +613,7 @@ interface AdminCategoryNode { id: number; name: string; slug: string; parentId: 
 interface CategoryRequest { name: string; slug?: string; parentId?: number | null; }   // name ≤ 150, slug ≤ 180
 interface AdminProductSummary { id: number; name: string; slug: string; brand: string | null;
   categoryId: number; categoryName: string; categoryPath: string[]; price: Money;
+  salePrice: Money;                                  // giá sau chiến dịch (BR-6); AdminProductDetail không có
   stockQuantity: number; reservedQuantity: number;
   availableQuantity: number;                         // stock − reserved (BR-1)
   isActive: boolean; primaryImageUrl: string | null; updatedAt: string; }
@@ -636,7 +637,9 @@ interface InventoryItem { type: "PRODUCT" | "COMBO"; id: number; name: string; s
   variants: { id: number; title: string | null; sku: string | null; stockQuantity: number; reservedQuantity: number;
     availableQuantity: number; isLowStock: boolean; isActive: boolean }[] | null; }   // chỉ sản phẩm (D-37)
 interface AdjustmentRequest { productId?: number; variantId?: number; comboId?: number; changeQuantity: number;   // −100000..100000, khác 0
-  reason: "IMPORT" | "EXPORT" | "ADJUST"; note?: string | null; }   // note ≤ 500
+  reason: "IMPORT" | "EXPORT" | "ADJUST"; note?: string | null;   // note ≤ 500
+  allocateSold?: boolean;
+  expectedStock?: number; }   // tồn đang hiển thị khi tính chênh lệch; khác tồn thật → INVALID_STOCK_ADJUSTMENT
 interface InventoryLogEntry { id: number; type: "PRODUCT" | "COMBO"; itemId: number; itemName: string;
   variantId: number | null; variantTitle: string | null;
   changeQuantity: number; stockAfter: number; reason: "IMPORT" | "EXPORT" | "ADJUST" | "RETURN"; note: string | null;
@@ -648,7 +651,7 @@ interface AdminComboSummary { id: number; name: string; slug: string; categoryId
 interface AdminComboDetail extends Omit<AdminComboSummary, "categoryPath" | "itemCount"> { description: string | null;
   maxPackable: number;   // số bộ đóng gói được ngay = min(khả dụng sản phẩm ÷ quantity)
   items: { productId: number; productName: string; productSlug: string; productImageUrl: string | null;
-           productPrice: Money; productActive: boolean; productAvailableQuantity: number; quantity: number }[];
+           productPrice: Money; /* giá bán sau chiến dịch, khớp itemsTotal */ productActive: boolean; productAvailableQuantity: number; quantity: number }[];
   images: AdminProductImage[];   // ảnh tự tải lên (có thể rỗng)
   createdAt: string; }   // primaryImageUrl = ảnh chính tự tải lên, chưa có thì ảnh sản phẩm thành phần đầu tiên (D-26)
 interface ComboRequest { name: string; slug?: string; description?: string | null; categoryId: number;

@@ -178,6 +178,8 @@ export interface AdminProductSummary {
   /** Tên danh mục từ gốc tới danh mục của sản phẩm, vd. ["Đạp Xe", "Xe đạp"]. */
   categoryPath: string[];
   price: Money;
+  /** Giá sau chiến dịch đang chạy (BR-6); không có chiến dịch thì bằng `price`. */
+  salePrice: Money;
   stockQuantity: number;
   reservedQuantity: number;
   /** Khả dụng = tổng (stock − reserved) các biến thể đang bán (BR-1). */
@@ -224,7 +226,7 @@ export interface AdminProductVariant {
   isActive: boolean;
 }
 
-export interface AdminProductDetail extends Omit<AdminProductSummary, "categoryPath" | "variantCount" | "variants" | "unallocatedSold"> {
+export interface AdminProductDetail extends Omit<AdminProductSummary, "salePrice" | "categoryPath" | "variantCount" | "variants" | "unallocatedSold"> {
   shortDescription: string | null;
   description: string | null;
   specs: ProductSpec[];
@@ -308,6 +310,7 @@ export interface AdminComboItem {
   productName: string;
   productSlug: string;
   productImageUrl: string | null;
+  /** Giá bán hiện tại (sau chiến dịch) — cùng nguồn với `itemsTotal`. */
   productPrice: Money;
   productActive: boolean;
   variantId: number;
