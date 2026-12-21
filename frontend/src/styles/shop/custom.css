@@ -1393,13 +1393,10 @@ a.pdp-benefit-item:hover {
 .pageContent #ProductCategoryRight .group_items .info {
   padding: 0 8px;
 }
-/* Tên luôn chiếm 2 dòng, nút So sánh nằm đáy thẻ → sao, giá và nút của cả hàng thẳng nhau */
+/* Tên luôn chiếm 2 dòng → sao và giá của cả hàng thẳng nhau */
 .pageContent #ProductCategoryRight .group_items .title {
   min-height: 2.8em;
   font-size: 15px;
-}
-.pageContent #ProductCategoryRight .group_items .cmp-tag {
-  margin-top: auto;
 }
 .cv-filter-toggle {
   display: none;

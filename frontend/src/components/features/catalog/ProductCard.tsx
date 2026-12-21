@@ -104,23 +104,19 @@ export function FlashCard({ p, onBuy }: { p: Card; onBuy?: (p: Card) => void }) 
   );
 }
 
-/** Category/brand grid card (`#ProductCategory .item`) with colour swatches + compare tag. */
+/** Category/brand grid card (`#ProductCategory .item`) with colour swatches. */
 export function GridCard({
   p,
-  comparing,
-  onCompare,
   onSwatch,
   activeImg,
 }: {
   p: Card;
-  comparing?: boolean;
-  onCompare?: (p: Card) => void;
   onSwatch?: (img: string) => void;
   activeImg?: string;
 }) {
   const href = p.href ?? productHref(p.slug);
   return (
-    <div className="item" data-cmp-id={p.slug}>
+    <div className="item">
       <Link className="wImage" title={p.name} href={href} prefetch={false}>
         <span className="khungAnhCrop0">
           <img loading="lazy" alt={p.name} width={350} src={activeImg ?? p.img} />
@@ -144,23 +140,6 @@ export function GridCard({
         </div>
         <Price p={p} />
       </Link>
-      {onCompare && (
-        <button className={`cmp-tag${comparing ? " active" : ""}`} type="button" onClick={() => onCompare(p)}>
-          {comparing ? (
-            <svg className="cmp-ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M20 6 9 17l-5-5" />
-            </svg>
-          ) : (
-            <svg className="cmp-ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m3 16 4 4 4-4" />
-              <path d="M7 20V4" />
-              <path d="m21 8-4-4-4 4" />
-              <path d="M17 4v16" />
-            </svg>
-          )}
-          <span>{comparing ? "Đang so sánh" : "So sánh"}</span>
-        </button>
-      )}
     </div>
   );
 }
