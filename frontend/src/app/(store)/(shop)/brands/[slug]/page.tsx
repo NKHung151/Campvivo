@@ -33,7 +33,6 @@ export default async function BrandPage(props: Props) {
         guide={b.guide}
         products={page.products}
         bottomHtml={b.bottomHtml}
-        enableCompare={false}
         gridId="BrandCategory"
         titleInBreadcrumb
       />

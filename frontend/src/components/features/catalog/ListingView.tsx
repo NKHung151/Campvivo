@@ -10,7 +10,6 @@ import { GridCard } from "@/components/features/catalog/ProductCard";
 import { Pagination } from "@/components/ui/Pagination";
 import { SmartLink } from "@/components/ui/SmartLink";
 import { Breadcrumb } from "@/components/features/layout/Breadcrumb";
-import { CompareBar, useCompare } from "@/components/features/catalog/Compare";
 
 /** Thứ tự mặc định (không có `?sort`) là mới nhất trước — đúng thứ tự API trả về. */
 const SORTS = [
@@ -34,8 +33,6 @@ export interface ListingProps {
   showTitleGroup?: boolean;
   tabs?: { products: string; articles: string | null } | null;
   emptyText?: string;
-  /** Brand pages don't show the compare widget. */
-  enableCompare?: boolean;
   /** Brand pages render the grid in #BrandCategory instead of #ProductCategory. */
   gridId?: string;
   /** Tiêu đề khối liên kết bên trái (mặc định "Danh mục"). */
@@ -57,7 +54,6 @@ export function ListingView(props: ListingProps) {
   const { title, breadcrumbs, intro, sideCats, guide, products, bottomHtml } = props;
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [swatchImg, setSwatchImg] = useState<Record<string, string>>({});
-  const compare = useCompare();
   /** Đường dẫn trang hiện tại — tô đậm mục đang xem trong khối "Danh mục". */
   const rawPath = usePathname() ?? "";
   const pathname = decodeURIComponent(rawPath);
@@ -128,8 +124,6 @@ export function ListingView(props: ListingProps) {
     <GridCard
       key={p.slug}
       p={p}
-      comparing={compare.has(p.slug)}
-      onCompare={props.enableCompare === false ? undefined : compare.toggle}
       activeImg={swatchImg[p.slug]}
       onSwatch={(img) => setSwatchImg((m) => ({ ...m, [p.slug]: img }))}
     />
@@ -263,7 +257,6 @@ export function ListingView(props: ListingProps) {
         <div className="cb h20" />
         <div className="cb h20" />
       </div>
-      {props.enableCompare !== false && <CompareBar compare={compare} />}
     </>
   );
 }
