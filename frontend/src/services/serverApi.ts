@@ -14,8 +14,11 @@ export interface ServerRequestOptions {
   revalidate?: number;
 }
 
+/** Trong Docker, server của Next gọi backend qua mạng nội bộ (`API_INTERNAL_URL`), khác địa chỉ trình duyệt dùng. */
+const SERVER_BASE_URL = process.env.API_INTERNAL_URL ?? API_BASE_URL;
+
 function buildUrl(path: string, params?: ServerRequestOptions["params"]): string {
-  const url = new URL(`${API_BASE_URL.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`);
+  const url = new URL(`${SERVER_BASE_URL.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`);
   for (const [key, value] of Object.entries(params ?? {})) {
     if (value !== undefined) url.searchParams.set(key, String(value));
   }

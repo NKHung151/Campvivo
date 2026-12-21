@@ -1,0 +1,46 @@
+name: deploy-vps
+
+# Mỗi lần có code mới trên master: gửi mã nguồn lên VPS, VPS tự build lại phần thay đổi (infra/vps/deploy.sh).
+# CI chạy trên dev trước khi merge sang master. Chạy tay: tab Actions → deploy-vps → Run workflow.
+# Cần 3 secret của repo: VPS_HOST, VPS_SSH_KEY, VPS_KNOWN_HOSTS (xem docs/04-van-hanh/deployment.md).
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - "docs/**"
+      - ".agents/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+# Không chạy 2 lần deploy cùng lúc; lần sau chờ lần trước xong
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Gửi mã nguồn lên VPS và deploy
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_SSH_KEY" ] || [ -z "$VPS_KNOWN_HOSTS" ]; then
+            echo "::warning::Chưa khai báo secret VPS_HOST / VPS_SSH_KEY / VPS_KNOWN_HOSTS, bỏ qua deploy"
+            exit 0
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy_key
+          git archive --format=tar HEAD backend chatbot-service frontend infra docker-compose.full.yml docker-compose.vps.yml \
+            | ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o IdentitiesOnly=yes -o Compression=yes -o ServerAliveInterval=30 \
+                "root@$VPS_HOST" "$GITHUB_SHA"
