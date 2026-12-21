@@ -32,8 +32,8 @@
 ## Danh sách ở cửa hàng
 - Trang để tìm và chọn hàng (danh mục, thương hiệu, combo, khuyến mãi, bài viết): phân trang số bằng `ui/Pagination`;
   lưới sản phẩm 4 cột, 24 món/trang; lọc / sắp xếp / số trang nằm trên URL.
-- Bộ lọc (`lib/listingFilters.ts`): một khung cho mọi trang — Khoảng giá (7 mức cố định), Thương hiệu (tự gom từ sản phẩm), Khuyến mãi,
-  Tình trạng; kèm số lượng, ẩn lựa chọn không có sản phẩm. Admin không cấu hình bộ lọc.
+- Bộ lọc (`lib/listingFilters.ts`): một khung cho mọi trang — Khoảng giá (7 mức cố định), Thương hiệu (tự gom từ sản phẩm), Khuyến mãi
+  (không lọc theo tình trạng còn hàng); kèm số lượng, ẩn lựa chọn không có sản phẩm. Admin không cấu hình bộ lọc.
 - Danh sách theo thời gian (đơn hàng, yêu thích, đánh giá): nút "Xem thêm". Trang tìm kiếm hiện cũng dùng "Xem thêm".
 
 ## Badge trạng thái (thống nhất mọi nơi)
