@@ -90,4 +90,6 @@ export interface AdjustmentRequest {
   note?: string | null;
   /** true = phân bổ hàng đã bán vào biến thể: chỉ trừ biến thể (cần variantId, reason EXPORT, số âm). */
   allocateSold?: boolean;
+  /** Tồn kho đang hiển thị khi lập số chênh lệch; server từ chối nếu tồn thật đã khác (kiểm kê). */
+  expectedStock?: number;
 }

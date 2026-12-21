@@ -227,6 +227,7 @@ public class AdminInventoryService {
     /** Nhập/xuất/kiểm kê: đổi biến thể và tổng sản phẩm. Tổng không được thấp hơn số đang giữ chỗ cho đơn hàng. */
     private LogEntry adjustVariant(ProductVariant v, int change, AdjustmentRequest req, long userId) {
         Product p = v.getProduct();
+        requireUnchangedStock(req, v.getStockQuantity());
         if (v.getStockQuantity() + change < 0) {
             throw new BusinessException(ErrorCode.INVALID_STOCK_ADJUSTMENT, "\"" + v.displayName() + "\" chỉ còn "
                     + v.getStockQuantity() + " — không xuất được " + (-change) + ".", null);
@@ -272,6 +273,7 @@ public class AdminInventoryService {
         }
         ProductCombo c = comboRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "Không tìm thấy combo.", null));
+        requireUnchangedStock(req, c.getStockQuantity());
         if (c.getStockQuantity() + change < c.getReservedQuantity()) {
             throw belowReserved(c.getStockQuantity() + change, c.getReservedQuantity());
         }
@@ -279,6 +281,14 @@ public class AdminInventoryService {
         c.writeOff(-change, OffsetDateTime.now(clock));
         levels.publish(events, userId);
         return LogEntry.from(logService.record(c, userId, change, req.reason(), req.note()));
+    }
+
+    /** Gọi sau khi đã khoá dòng: số chênh lệch chỉ đúng nếu tồn chưa đổi kể từ lúc người dùng nhìn thấy nó. */
+    private static void requireUnchangedStock(AdjustmentRequest req, int currentStock) {
+        if (req.expectedStock() != null && req.expectedStock() != currentStock) {
+            throw new BusinessException(ErrorCode.INVALID_STOCK_ADJUSTMENT, "Tồn kho đã thay đổi từ "
+                    + req.expectedStock() + " thành " + currentStock + " — hãy kiểm tra lại rồi nhập lại.", null);
+        }
     }
 
     private static BusinessException belowReserved(int after, int reserved) {
