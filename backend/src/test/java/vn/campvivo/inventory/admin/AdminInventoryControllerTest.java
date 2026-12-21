@@ -3,6 +3,7 @@ package vn.campvivo.inventory.admin;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.Filter;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,6 +61,15 @@ class AdminInventoryControllerTest {
     private long stove;
     private long lamp;
     private long combo;
+
+    /**
+     * Dọn nhật ký kho sau mỗi test: các test khác (vd. ReturnFlowIntegrationTest) chỉ
+     * DELETE FROM products mà không xoá inventory_logs, nên log còn sót lại sẽ vướng FK.
+     */
+    @AfterEach
+    void cleanUpLogs() {
+        jdbc.update("DELETE FROM inventory_logs");
+    }
 
     @BeforeEach
     void setUp() {
