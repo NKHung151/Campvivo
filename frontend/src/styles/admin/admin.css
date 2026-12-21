@@ -535,6 +535,11 @@ textarea.cv-rte-html {
   width: 100%;
   margin: 0 auto;
 }
+/* Tiêu đề bảng dính sát mép trên. Các bảng khai sticky={{ offsetHeader: 64 }} nhưng thanh trên cùng của admin
+ * không dính theo, nên để 64px sẽ chừa khoảng hở cho các dòng lọt lên trên tiêu đề khi cuộn. */
+.cv-admin-content .ant-table-sticky-holder {
+  top: 0 !important;
+}
 .cv-page-header {
   display: flex;
   align-items: flex-end;

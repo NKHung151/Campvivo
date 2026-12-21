@@ -63,14 +63,8 @@ export const ADMIN_NAV: AdminNavGroup[] = [
           { href: "/admin/categories", label: "Danh mục", roles: ADMIN_ONLY },
         ],
       },
-      {
-        key: "combos",
-        label: "Combo",
-        children: [
-          { href: "/admin/combos", label: "Danh sách combo", roles: ADMIN_ONLY },
-          { href: "/admin/combos/new", label: "Thêm combo", roles: ADMIN_ONLY },
-        ],
-      },
+      // Thêm combo bằng nút trên trang danh sách; trang /admin/combos/new vẫn nhận quyền theo mục này (khớp tiền tố)
+      { href: "/admin/combos", label: "Combo", roles: ADMIN_ONLY },
       { href: "/admin/inventory", label: "Tồn kho", roles: STAFF },
     ],
   },
