@@ -19,7 +19,7 @@ main() {
   NEW_DIR=$(mktemp -d /opt/campvivo-new.XXXXXX)
   trap 'rm -rf "${NEW_DIR:-}"' EXIT
   local new=$NEW_DIR
-  tar -x -C "$new"
+  tar -x -m -C "$new"   # -m: không lấy giờ trong tar (đồng hồ máy gửi có thể lệch)
   [ -f "$new/docker-compose.full.yml" ] || { echo "Mã nguồn gửi lên không đầy đủ"; exit 1; }
 
   # Phần nào đổi thì build lại phần đó; đổi file compose thì làm lại tất cả; đổi Caddyfile thì khởi động lại Caddy.
