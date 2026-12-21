@@ -44,5 +44,32 @@ service, còn lại → web (`infra/vps/Caddyfile`). Database, backend, AI servi
 
 ### Sao lưu DB trên VPS
 
-`infra/vps/backup.sh` chạy 3 giờ 30 sáng mỗi ngày qua `/etc/cron.d/campvivo-backup`, giữ 7 bản gần nhất
+`infra/vps/backup.sh` chạy 3 giờ 30 sáng mỗi ngày qua `/etc/cron.d/campvivo-backup` (bản `daily-*`) và trước mỗi lần deploy
+(bản `truoc-deploy-*`), mỗi loại giữ 7 bản gần nhất
 trong `/opt/campvivo/backup`. Các bản này nằm cùng máy với DB, nên thỉnh thoảng cần tải một bản về nơi khác.
+
+### Tự động deploy khi merge vào master
+
+`.github/workflows/deploy-vps.yml` chạy mỗi lần có code mới trên `master` (bỏ qua khi chỉ sửa tài liệu), hoặc chạy tay
+ở tab Actions → deploy-vps → Run workflow. Nó gửi mã nguồn lên VPS qua SSH; trên VPS `infra/vps/deploy.sh`:
+
+1. So với bản đang chạy để biết phần nào đổi (`backend`, `chatbot-service`, `frontend`; đổi compose hoặc `infra/` thì làm lại tất cả).
+2. Sao lưu DB, giữ lại mã và image đang chạy.
+3. Build lần lượt từng phần đổi, khởi động lại phần đó.
+4. Chờ backend, AI healthy rồi gọi thử trang chủ, `/be/api/categories`, `/ai/api/chatbot/status` qua HTTPS.
+   Lỗi ở bước build hoặc kiểm tra thì quay về bản trước và báo đỏ trên GitHub.
+
+Migration DB đã chạy thì không quay ngược được; khi cần dùng bản `truoc-deploy-*` trong `/opt/campvivo/backup`.
+Dữ liệu sửa ở máy local và khoá mới trong `.env` không tự lên VPS.
+
+**Secret của repo** (Settings → Secrets and variables → Actions):
+
+| Secret | Giá trị |
+|---|---|
+| `VPS_HOST` | IP của VPS |
+| `VPS_SSH_KEY` | khoá riêng dùng để deploy (cả nội dung file, kể cả dòng BEGIN/END) |
+| `VPS_KNOWN_HOSTS` | dòng khoá của VPS, lấy bằng `ssh-keygen -F <IP>` trên máy đã từng SSH vào |
+
+Khoá công khai tương ứng nằm trong `/root/.ssh/authorized_keys` của VPS dạng
+`restrict,command="/opt/campvivo/infra/vps/deploy.sh" ssh-ed25519 ...`: khoá này chỉ chạy được việc deploy.
+Thiếu secret thì workflow bỏ qua, không báo lỗi. Ai merge được vào `master` là thay đổi được web thật.
