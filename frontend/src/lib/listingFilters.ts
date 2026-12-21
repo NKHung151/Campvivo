@@ -5,7 +5,7 @@ import type { ProductCard } from "@/types/shop";
  * không có sản phẩm nào thì không hiện. Chạy ở client trên danh sách đã tải.
  */
 
-export type FilterGroupKey = "price" | "brand" | "sale";
+export type FilterGroupKey = "price" | "brand" | "sale" | "stock";
 /** Giá trị đang chọn của từng nhóm. Trong một nhóm là HOẶC, giữa các nhóm là VÀ. */
 export type Selected = Record<FilterGroupKey, string[]>;
 
@@ -47,9 +47,10 @@ const TESTS: Record<FilterGroupKey, (p: ProductCard, value: string) => boolean> 
   },
   brand: (p, v) => p.brand === v,
   sale: (p) => discountPct(p) > 0,
+  stock: (p) => p.inStock !== false,
 };
 
-const KEYS: FilterGroupKey[] = ["price", "brand", "sale"];
+const KEYS: FilterGroupKey[] = ["price", "brand", "sale", "stock"];
 
 /** Lọc theo mọi nhóm, trừ nhóm `except` (dùng khi đếm số lượng cho chính nhóm đó). */
 export function applyFilters(products: ProductCard[], selected: Selected, except?: FilterGroupKey): ProductCard[] {
@@ -59,11 +60,11 @@ export function applyFilters(products: ProductCard[], selected: Selected, except
 /** Đọc lựa chọn từ URL; giá trị không có trong danh sách hiện tại (gõ tay, link cũ) bị bỏ qua. */
 export function readSelected(params: URLSearchParams, products: ProductCard[]): Selected {
   const pick = (k: FilterGroupKey) => Array.from(new Set(params.getAll(k))).filter((v) => v && products.some((p) => TESTS[k](p, v)));
-  return { price: pick("price"), brand: pick("brand"), sale: pick("sale").slice(0, 1) };
+  return { price: pick("price"), brand: pick("brand"), sale: pick("sale").slice(0, 1), stock: pick("stock").slice(0, 1) };
 }
 
 /**
- * Các nhóm cần hiện. Khoảng giá, Thương hiệu luôn có mặt (kể cả chỉ một lựa chọn) để khung giống nhau giữa các
+ * Các nhóm cần hiện. Khoảng giá, Thương hiệu, Tình trạng luôn có mặt (kể cả chỉ một lựa chọn) để khung giống nhau giữa các
  * danh mục; riêng "Khuyến mãi" chỉ hiện khi có một phần sản phẩm đang giảm giá.
  */
 export function buildGroups(products: ProductCard[], selected: Selected, withBrand: boolean): FilterGroup[] {
@@ -88,6 +89,7 @@ export function buildGroups(products: ProductCard[], selected: Selected, withBra
     { key: "price", title: "Khoảng giá", options: price },
     { key: "brand", title: "Thương hiệu", options: brand },
     { key: "sale", title: "Khuyến mãi", options: onSale > 0 && onSale < products.length ? [option("sale", "1", "Đang giảm giá", pool.sale)] : [] },
+    { key: "stock", title: "Tình trạng", options: products.length ? [option("stock", "1", "Còn hàng", pool.stock)] : [] },
   ];
   return groups.filter((g) => g.options.length > 0);
 }

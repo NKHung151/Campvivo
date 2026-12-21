@@ -50,7 +50,7 @@ export interface ListingProps {
 
 /**
  * Trang danh sách dùng chung (danh mục, thương hiệu, combo, khuyến mãi): cột lọc trái + lưới + phân trang.
- * Lọc / sắp xếp / số trang nằm trên URL (`?brand=&price=&sale=1&sort=&page=`) để F5, quay lại và gửi link vẫn giữ;
+ * Lọc / sắp xếp / số trang nằm trên URL (`?brand=&price=&sale=1&stock=1&sort=&page=`) để F5, quay lại và gửi link vẫn giữ;
  * lọc chạy ở client trên danh sách đã tải nên đổi URL bằng History API, không gọi lại server.
  */
 export function ListingView(props: ListingProps) {
