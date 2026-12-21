@@ -22,18 +22,23 @@ main() {
   tar -x -C "$new"
   [ -f "$new/docker-compose.full.yml" ] || { echo "Mã nguồn gửi lên không đầy đủ"; exit 1; }
 
-  # Phần nào đổi thì build lại phần đó; đổi compose/infra thì làm lại tất cả
-  local changed=() all=0
+  # Phần nào đổi thì build lại phần đó; đổi file compose thì làm lại tất cả; đổi Caddyfile thì khởi động lại Caddy.
+  # Các script trong infra/vps chỉ cần chép lên, không phải build.
+  local changed=() all=0 caddy=0
   differs() { ! diff -rq "$app/$1" "$new/$1" >/dev/null 2>&1; }
-  for f in docker-compose.full.yml docker-compose.vps.yml infra; do differs "$f" && all=1; done
+  for f in docker-compose.full.yml docker-compose.vps.yml; do differs "$f" && all=1; done
+  { [ $all = 1 ] || differs infra/vps/Caddyfile; } && caddy=1
   { [ $all = 1 ] || differs backend; } && changed+=(backend)
   { [ $all = 1 ] || differs chatbot-service; } && changed+=(chatbot)
   { [ $all = 1 ] || differs frontend; } && changed+=(web)
-  if [ ${#changed[@]} = 0 ]; then
-    echo "Không có thay đổi cần deploy ($sha)"
+  if [ ${#changed[@]} = 0 ] && [ $caddy = 0 ]; then
+    restore_code "$new" "$app"
+    chmod 700 "$app/infra/vps/"*.sh
+    echo "$sha" > "$app/.deployed"
+    echo "== Không có phần nào cần build lại, đã chép mã mới ($sha)"
     return 0
   fi
-  echo "== Deploy $sha: ${changed[*]}"
+  echo "== Deploy $sha: ${changed[*]}$([ $caddy = 1 ] && echo ' caddy')"
 
   echo "== Sao lưu DB"
   "$app/infra/vps/backup.sh" truoc-deploy
@@ -59,8 +64,8 @@ main() {
   done
 
   echo "== Khởi động lại: ${changed[*]}"
-  "${compose[@]}" up -d --no-build "${changed[@]}"
-  [ $all = 1 ] && "${compose[@]}" up -d --no-build caddy && "${compose[@]}" restart caddy
+  [ ${#changed[@]} -gt 0 ] && "${compose[@]}" up -d --no-build "${changed[@]}"
+  [ $caddy = 1 ] && "${compose[@]}" up -d --no-build caddy && "${compose[@]}" restart caddy
 
   if check_health; then
     echo "$sha" > "$app/.deployed"
@@ -71,8 +76,8 @@ main() {
     echo "== Bản mới lỗi, quay về bản trước"
     for s in "${changed[@]}"; do docker tag "campvivo/$s:truoc-deploy" "campvivo/$s:latest"; done
     restore_code "$prev" "$app"
-    "${compose[@]}" up -d --no-build "${changed[@]}"
-    [ $all = 1 ] && "${compose[@]}" restart caddy
+    [ ${#changed[@]} -gt 0 ] && "${compose[@]}" up -d --no-build "${changed[@]}"
+    [ $caddy = 1 ] && "${compose[@]}" restart caddy
     check_health || echo "Bản trước cũng chưa lên, cần vào VPS kiểm tra"
     exit 1
   fi
@@ -84,9 +89,9 @@ restore_code() {
 
 # Chờ backend, AI healthy rồi gọi thử qua HTTPS như người dùng
 check_health() {
-  local domain i c ok
+  local domain c ok
   domain=$(grep -E '^SITE_DOMAIN=' /opt/campvivo/.env | cut -d= -f2- | tr -d '"'"'"' \r')
-  for i in $(seq 1 60); do
+  for _ in $(seq 1 60); do
     ok=1
     for c in campvivo-full-backend-1 campvivo-full-chatbot-1; do
       [ "$(docker inspect -f '{{.State.Health.Status}}' "$c" 2>/dev/null)" = healthy ] || ok=0
