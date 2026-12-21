@@ -17,6 +17,12 @@ KHÔNG sửa/xoá dòng cũ — chỉ thêm dòng mới lên đầu danh sách b
 
 ---
 
+### 2026-12-21 — Người 2 (Claude Code) — catalog, combo, inventory: sửa 3 lỗi, test edge case (nhánh `feature/remove-compare`, CHƯA commit)
+- Sửa: (1) `Product` / `ProductCombo` thêm `@DynamicUpdate` — sửa / ẩn hiện không đè tồn, giữ chỗ đơn hàng vừa đổi; (2) kiểm kê gửi
+  `expectedStock`, tồn đã đổi → `INVALID_STOCK_ADJUSTMENT`; (3) form combo cộng giá sau chiến dịch (`productPrice`, `AdminProductSummary.salePrice`).
+- Test: test edge case viết thêm chỉ giữ ở máy, không commit. Mọi lớp test trừ `auth` (cần mail) xanh: 613 test, 1 bỏ qua. FE lint + build xanh.
+- Còn dang dở: hoán đổi tên giá trị tuỳ chọn trả 500 (test `@Disabled`); các mục khác ở `docs/my-code-analysis.md` mục 7. Chưa thử tay trên trình duyệt.
+
 ### 2026-12-20 — Người 2 (Claude Code) — storefront: chỉnh giao diện, phân trang (nhánh `feature/ui-polish`)
 - Phân trang chung `ui/Pagination` cho danh mục / thương hiệu / combo / khuyến mãi / bài viết; `ListingView` 24 món/trang, lưới 4 cột,
   cột lọc bám theo, trạng thái lọc + trang trên URL (History API, không gọi lại server). Bỏ lựa chọn "Sản phẩm ưa chuộng" (thực chất là

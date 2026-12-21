@@ -2,6 +2,7 @@ package vn.campvivo.combo;
 
 import jakarta.persistence.*;
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.Formula;
 import vn.campvivo.catalog.Category;
 import vn.campvivo.catalog.ProductVariant;
@@ -18,6 +19,7 @@ import java.util.List;
  */
 @Entity
 @Table(name = "product_combos")
+@DynamicUpdate // chỉ ghi cột đổi: sửa form không được đè tồn / giữ chỗ mà đơn hàng vừa cập nhật
 public class ProductCombo {
 
     @Id

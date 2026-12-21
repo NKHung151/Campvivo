@@ -35,6 +35,8 @@ public final class AdminProductResponses {
             String categoryName,
             List<String> categoryPath,
             BigDecimal price,
+            /* Giá sau chiến dịch (BR-6) — form combo cộng "tổng giá lẻ" bằng số này */
+            BigDecimal salePrice,
             int stockQuantity,
             int reservedQuantity,
             int availableQuantity,
@@ -51,7 +53,7 @@ public final class AdminProductResponses {
                     : p.getVariants().stream().sorted(Comparator.comparingInt(ProductVariant::getPosition))
                             .map(VariantStock::from).toList();
             return new Summary(p.getId(), p.getName(), p.getSlug(), p.getBrand(), p.getCategory().getId(),
-                    p.getCategory().getName(), categoryPath, p.getPrice(), p.getStockQuantity(),
+                    p.getCategory().getName(), categoryPath, p.getPrice(), p.getSalePrice(), p.getStockQuantity(),
                     p.getReservedQuantity(), p.getAvailableQuantity(), p.getVariants().size(), variants,
                     p.getUnallocatedSold(), p.isActive(), primaryImageUrl, p.getUpdatedAt());
         }
