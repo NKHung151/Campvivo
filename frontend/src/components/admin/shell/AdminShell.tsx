@@ -45,7 +45,7 @@ const NAV_ICON: Record<string, React.ReactNode> = {
   "/admin/support": <CustomerServiceOutlined />,
   "/admin/reviews": <StarOutlined />,
   products: <AppstoreOutlined />,
-  combos: <GiftOutlined />,
+  "/admin/combos": <GiftOutlined />,
   "/admin/inventory": <DatabaseOutlined />,
   promotions: <TagsOutlined />,
   articles: <ReadOutlined />,

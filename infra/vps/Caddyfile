@@ -1,0 +1,31 @@
+# Cổng vào duy nhất của VPS: tự xin và gia hạn HTTPS cho {$SITE_DOMAIN}.
+#   /be/*  → backend (API /be/api, WebSocket /be/ws)    /ai/* → AI service    còn lại → web
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+		-Server
+	}
+
+	# Tài liệu API và thông tin nội bộ không mở ra ngoài
+	@internal path /be/swagger-ui* /be/v3/api-docs* /be/actuator* /ai/swagger-ui* /ai/v3/api-docs* /ai/actuator*
+	# Phải nằm trong handle: Caddy xếp handle chạy trước respond, để respond trần sẽ không chặn được
+	handle @internal {
+		respond 404
+	}
+
+	handle_path /be/* {
+		reverse_proxy backend:8080
+	}
+	handle_path /ai/* {
+		reverse_proxy chatbot:8090 {
+			# Câu trả lời của chatbot gửi dần từng chữ
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
